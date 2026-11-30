@@ -84,7 +84,7 @@ public class RegistryFixture : IAsyncLifetime
         StartContainerAsync(
             new ContainerBuilder("ghcr.io/project-zot/zot:v2.1.18")
                 .WithPortBinding(RegistryPort, true)
-                .WithResourceMapping(configPath, "/etc/zot/")
+                .WithResourceMapping(new FileInfo(configPath), new FileInfo("/etc/zot/config.json"))
                 .WithWaitStrategy(
                     Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(
                         static request => request.ForPort(RegistryPort).ForPath("/v2/")))
@@ -450,7 +450,7 @@ public sealed class AuthenticatedRegistryFixture : RegistryFixture
         IContainer container = new ContainerBuilder("registry:3.1.1")
             .WithPortBinding(RegistryPort, true)
             .WithEnvironment("REGISTRY_STORAGE_DELETE_ENABLED", "true")
-            .WithResourceMapping(htpasswdPath, "/auth/htpasswd")
+            .WithResourceMapping(new FileInfo(htpasswdPath), new FileInfo("/auth/htpasswd/htpasswd"))
             .WithEnvironment("REGISTRY_AUTH", "htpasswd")
             .WithEnvironment("REGISTRY_AUTH_HTPASSWD_REALM", "Dredge Test Registry")
             .WithEnvironment("REGISTRY_AUTH_HTPASSWD_PATH", "/auth/htpasswd/htpasswd")
