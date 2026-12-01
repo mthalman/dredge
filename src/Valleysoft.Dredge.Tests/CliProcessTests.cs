@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.Versioning;
 
 namespace Valleysoft.Dredge.Tests;
 
@@ -181,7 +183,8 @@ public sealed class CliProcessTests
     internal static string GetDredgeAssemblyPath()
     {
         DirectoryInfo targetFrameworkDirectory = new(AppContext.BaseDirectory);
-        string targetFramework = targetFrameworkDirectory.Name;
+        FrameworkName framework = new(typeof(ImageName).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!.FrameworkName);
+        string targetFramework = $"net{framework.Version.Major}.{framework.Version.Minor}";
         DirectoryInfo configurationDirectory = targetFrameworkDirectory.Parent!;
         string configuration = configurationDirectory.Name;
         DirectoryInfo testProjectDirectory = configurationDirectory.Parent!.Parent!;
