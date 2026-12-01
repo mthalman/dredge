@@ -5,7 +5,9 @@ request with a proposed change.
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the
+  [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) for CLI
+  process tests
 - [Docker](https://docs.docker.com/get-docker/) with an available engine to run
   the full test suite or build the container image
 
