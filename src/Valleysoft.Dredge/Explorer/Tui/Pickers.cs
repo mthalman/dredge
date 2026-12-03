@@ -386,7 +386,6 @@ internal static class PlatformPicker
             app.Mouse.IsMouseDisabled = true;
             app.Driver?.WriteRaw(EscSeqUtils.CSI_DisableMouseEvents);
         }
-        app.Iteration += (_, _) => ResponsiveLoop.QuietCursor(app);
         return Show(app, platforms, null, cancellationToken);
     }
 

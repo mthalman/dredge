@@ -503,9 +503,11 @@ public sealed class ExplorerFeatureTests
         IDriver driver = ui.App.Driver!;
 
         // Browsing the tree the cursor stays hidden; once it is, nothing is rewritten.
+        driver.SetCursorNeedsUpdate(true);
         ui.App.Navigation!.UpdateCursor();
-        Assert.True(driver.GetCursorNeedsUpdate());
-        ResponsiveLoop.QuietCursor(ui.App);
+        Assert.False(driver.GetCursor().IsVisible);
+        Assert.False(driver.GetCursorNeedsUpdate());
+        ui.App.Navigation.UpdateCursor();
         Assert.False(driver.GetCursorNeedsUpdate());
 
         // Focusing the search field wants a visible cursor, so it is not skipped
@@ -514,11 +516,11 @@ public sealed class ExplorerFeatureTests
         ui.Type("js");
         Assert.True(ui.Window.Search.HasFocus);
         driver.SetCursorNeedsUpdate(true);
-        ResponsiveLoop.QuietCursor(ui.App);
         Assert.True(driver.GetCursorNeedsUpdate());
         ui.App.Navigation.UpdateCursor();
         Assert.True(driver.GetCursor().IsVisible);
-        ResponsiveLoop.QuietCursor(ui.App);
+        Assert.False(driver.GetCursorNeedsUpdate());
+        ui.App.Navigation.UpdateCursor();
         Assert.False(driver.GetCursorNeedsUpdate());
     }
 
