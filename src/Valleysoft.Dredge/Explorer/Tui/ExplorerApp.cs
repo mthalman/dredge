@@ -164,7 +164,6 @@ internal sealed class ExplorerApp : IAsyncDisposable
             application.Driver?.WriteRaw(EscSeqUtils.CSI_DisableMouseEvents);
         }
         ExplorerWindow w = Attach(application, state);
-        application.Iteration += (_, _) => ResponsiveLoop.QuietCursor(application);
         try
         {
             application.Run(w);

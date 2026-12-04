@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Terminal.Gui.App;
-using Terminal.Gui.Drivers;
 
 namespace Valleysoft.Dredge.Explorer.Tui;
 
@@ -30,29 +29,6 @@ internal sealed partial class ResponsiveLoop : IDisposable
             catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
             {
             }
-        }
-    }
-
-    // Terminal.Gui never clears its cursor-needs-update flag, so every idle
-    // iteration rewrites the cursor (hide or show, plus a move) to the terminal.
-    // At this loop rate that is hundreds of writes a second, which keeps Windows
-    // Terminal busy and visibly delays real frames. Runs at the start of each
-    // iteration, after the last one placed the cursor: once the terminal cursor
-    // is what the focused view wants, the flag is cleared. Anything that moves
-    // the cursor, including a flush, sets the flag again.
-    public static void QuietCursor(IApplication app)
-    {
-        IDriver? driver = app.Driver;
-        if (driver is null || !driver.GetCursorNeedsUpdate())
-        {
-            return;
-        }
-        Cursor shown = driver.GetCursor();
-        Cursor? wanted = app.TopRunnableView?.MostFocused?.Cursor;
-        bool settled = wanted is { IsVisible: true } ? shown == wanted : !shown.IsVisible;
-        if (settled)
-        {
-            driver.SetCursorNeedsUpdate(false);
         }
     }
 
