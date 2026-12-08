@@ -58,17 +58,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="HtmlImageReport.html" LogicalName="Valleysoft.Dredge.HtmlImageReport.html" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Docker.DotNet.Enhanced" />
     <PackageReference Include="MinVer" PrivateAssets="all" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Terminal.Gui" />
-    <!--
-      The explorer does not use Terminal.Gui's Markdown or syntax-highlighting views.
-      Excluding their dependencies saves about 7.5 MB and a native library per platform.
-      The test project excludes them too, so the explorer UI tests run without them.
-    -->
-    <PackageReference Include="Markdig" ExcludeAssets="runtime" />
+    <!-- The compare report uses Markdig; exclude only unused syntax-highlighting dependencies. -->
+    <PackageReference Include="Markdig" />
     <PackageReference Include="Onigwrap" ExcludeAssets="all" />
     <PackageReference Include="TextMateSharp" ExcludeAssets="runtime" />
     <PackageReference Include="TextMateSharp.Grammars" ExcludeAssets="runtime" />

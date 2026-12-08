@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Playwright" />
     <PackageReference Include="Moq" />
     <PackageReference Include="Testcontainers" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -24,9 +25,9 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
-  <!-- Keep in sync with Valleysoft.Dredge.csproj so the explorer is tested without these. -->
+  <!-- Keep the syntax-highlighting exclusions in sync with Valleysoft.Dredge.csproj. -->
   <ItemGroup>
-    <PackageReference Include="Markdig" ExcludeAssets="runtime" />
+    <PackageReference Include="Markdig" />
     <PackageReference Include="Onigwrap" ExcludeAssets="all" />
     <PackageReference Include="TextMateSharp" ExcludeAssets="runtime" />
     <PackageReference Include="TextMateSharp.Grammars" ExcludeAssets="runtime" />

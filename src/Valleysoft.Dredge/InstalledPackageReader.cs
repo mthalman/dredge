@@ -19,7 +19,20 @@ internal enum InstalledPackageMetadataAvailability
     Available
 }
 
-internal sealed record InstalledPackage(string Name, string Version);
+internal sealed record InstalledPackage(string Name, string Version)
+{
+    public string? Architecture { get; init; }
+    public string? RuntimeTarget { get; init; }
+}
+
+internal sealed record ScopedInstalledPackage(
+    InstalledPackageEcosystem Ecosystem, string Scope, string Name, string Version, string EvidencePath);
+
+internal sealed record PackageInventoryCoverage(int Candidates, int Parsed, int Failed)
+{
+    public int SkippedRecords { get; init; }
+}
+internal sealed record PackageMetadataSource(InstalledPackageEcosystem Ecosystem, string Path, string Scope, bool Parsed);
 
 internal sealed record InstalledPackageDiagnostic(string Path, string Message);
 
@@ -32,6 +45,10 @@ internal sealed record InstalledPackageMetadata(
 {
     public string? UnavailableReason { get; init; }
     public IReadOnlyList<InstalledPackageDiagnostic> Diagnostics { get; init; } = [];
+    public IReadOnlyList<ScopedInstalledPackage> ScopedPackages { get; init; } = [];
+    public IReadOnlyList<PackageMetadataSource> MetadataSources { get; init; } = [];
+    public IReadOnlyDictionary<InstalledPackageEcosystem, PackageInventoryCoverage> Coverage { get; init; } =
+        new Dictionary<InstalledPackageEcosystem, PackageInventoryCoverage>();
     public IReadOnlyDictionary<string, IReadOnlyList<string>> NpmPackageRoots { get; init; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 }
@@ -40,14 +57,31 @@ internal static class InstalledPackageReader
 {
     internal const long MaxPackageManifestBytes = 1024 * 1024;
     internal const long MaxDatabaseManifestBytes = 64 * 1024 * 1024;
+    internal const long MaxPackageOwnershipBytes = 64 * 1024 * 1024;
 
     private const string DpkgStatusPath = "var/lib/dpkg/status";
     private const string ApkInstalledPath = "lib/apk/db/installed";
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
+    internal sealed class ManifestCache
+    {
+        internal Dictionary<(string Path, ImageContentId Content), ParsedManifest> Entries = [];
+
+        internal bool TryGet(string path, ImageContentId content, out ParsedManifest? result) =>
+            Entries.TryGetValue((path, content), out result);
+    }
+
+    internal sealed record ParsedManifest(
+        IReadOnlyList<InstalledPackage>? Packages, InstalledPackageDiagnostic? Diagnostic)
+    {
+        public IReadOnlyList<InstalledPackageDiagnostic> SkippedDiagnostics { get; init; } = [];
+        public string? RuntimeTarget { get; init; }
+    }
+
     internal static async Task<InstalledPackageMetadata> ReadAsync(
         ImageFileSystem fileSystem,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ManifestCache? cache = null)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         cancellationToken.ThrowIfCancellationRequested();
@@ -65,20 +99,20 @@ internal static class InstalledPackageReader
         }
 
         IReadOnlyList<ImageFileSystemEntry> entries = fileSystem.List(null, true, false);
-        ImageFileSystemEntry[] npmManifests = [.. entries.Where(entry => IsReadableFile(entry) && IsNpmPackageManifestPath(entry.Path))];
-        ImageFileSystemEntry[] pipManifests = [.. entries.Where(entry => IsReadableFile(entry) && IsPipMetadataPath(entry.Path))];
+        ImageFileSystemEntry[] npmManifests = [.. entries.Where(entry => IsNpmPackageManifestPath(entry.Path))];
+        ImageFileSystemEntry[] pipManifests = [.. entries.Where(entry => IsPipMetadataPath(entry.Path))];
         HashSet<string> nugetCacheDirectories = entries
             .Where(entry => IsReadableFile(entry) &&
                 (entry.Path == ".nupkg.metadata" || entry.Path.EndsWith("/.nupkg.metadata", StringComparison.Ordinal)))
             .Select(entry => ImagePath.GetDirectoryName(entry.Path))
             .ToHashSet(StringComparer.Ordinal);
         ImageFileSystemEntry[] nugetManifests = [.. entries
-            .Where(entry => IsReadableFile(entry) && IsNuGetDepsPath(entry.Path) &&
+            .Where(entry => IsNuGetDepsPath(entry.Path) &&
                 !IsNuGetCachePath(entry.Path, nugetCacheDirectories))];
         ImageFileSystemEntry? dpkgStatus = entries.SingleOrDefault(
-            entry => IsReadableFile(entry) && entry.Path == DpkgStatusPath);
+            entry => entry.Path == DpkgStatusPath);
         ImageFileSystemEntry? apkInstalled = entries.SingleOrDefault(
-            entry => IsReadableFile(entry) && entry.Path == ApkInstalledPath);
+            entry => entry.Path == ApkInstalledPath);
 
         // Package metadata is advisory: a malformed per-package manifest is skipped,
         // and an unreadable database marks only its ecosystem unavailable.
@@ -88,6 +122,10 @@ internal static class InstalledPackageReader
         List<InstalledPackage> nugetPackages = [];
         bool nugetAvailable = false;
         List<InstalledPackageDiagnostic> diagnostics = [];
+        List<ScopedInstalledPackage> scoped = [];
+        Dictionary<string, PackageMetadataSource> sources = new(StringComparer.Ordinal);
+        Dictionary<InstalledPackageEcosystem, int> parsed = Enum.GetValues<InstalledPackageEcosystem>()
+            .ToDictionary(static ecosystem => ecosystem, static _ => 0);
         IReadOnlyList<InstalledPackage>? dpkgPackages = null;
         IReadOnlyList<InstalledPackage>? apkPackages = null;
         IEnumerable<(string Path, long MaximumBytes)> requests = npmManifests.Concat(pipManifests)
@@ -95,57 +133,78 @@ internal static class InstalledPackageReader
             .Concat(new[] { dpkgStatus, apkInstalled }.OfType<ImageFileSystemEntry>()
                 .Select(entry => (entry.Path, MaxDatabaseManifestBytes)))
             .Concat(nugetManifests.Select(entry => (entry.Path, MaxDatabaseManifestBytes)));
-        await foreach (var result in fileSystem.ReadFilesAsync(requests, cancellationToken))
+        foreach (var request in requests)
+        {
+            InstalledPackageEcosystem ecosystem = request.Path == DpkgStatusPath ? InstalledPackageEcosystem.Dpkg :
+                request.Path == ApkInstalledPath ? InstalledPackageEcosystem.Apk :
+                IsNuGetDepsPath(request.Path) ? InstalledPackageEcosystem.NuGet :
+                IsNpmPackageManifestPath(request.Path) ? InstalledPackageEcosystem.Npm : InstalledPackageEcosystem.Pip;
+            sources[request.Path] = new(ecosystem, request.Path, Scope(ecosystem, request.Path), false);
+        }
+        Dictionary<(string Path, ImageContentId Content), ParsedManifest> nextCache = [];
+        await foreach (var result in fileSystem.ReadFilesWithCacheAsync(requests,
+            cache is null ? null : (path, content) => cache.TryGet(path, content, out _),
+            cancellationToken))
         {
             if (result.Error is not null)
             {
                 diagnostics.Add(new(result.Path, result.Error.Message));
                 continue;
             }
-            string content;
-            try
+            ParsedManifest manifest;
+            if (result.Cached)
             {
-                content = StrictUtf8.GetString(result.Content!).TrimStart('\uFEFF');
+                _ = cache!.TryGet(result.Path, result.ContentId!.Value, out ParsedManifest? existing);
+                manifest = existing!;
             }
-            catch (DecoderFallbackException exception)
+            else
             {
-                diagnostics.Add(new(result.Path, exception.Message));
+                manifest = ParseManifest(result.Path, result.Content!);
+            }
+            if (cache is not null)
+            {
+                nextCache[(result.Path, result.ContentId!.Value)] = manifest;
+            }
+            diagnostics.AddRange(manifest.SkippedDiagnostics);
+            if (manifest.Diagnostic is not null)
+            {
+                diagnostics.Add(manifest.Diagnostic);
                 continue;
             }
-            switch (result.Path)
+            IReadOnlyList<InstalledPackage> parsedPackages = manifest.Packages!;
+            if (result.Path == DpkgStatusPath)
             {
-                case DpkgStatusPath:
-                    dpkgPackages = TryParse(() => ParseDpkgStatus(content), result.Path, diagnostics);
-                    break;
-                case ApkInstalledPath:
-                    apkPackages = TryParse(() => ParseApkInstalled(content), result.Path, diagnostics);
-                    break;
-                default:
-                    if (IsNuGetDepsPath(result.Path))
-                    {
-                        IReadOnlyList<InstalledPackage>? dependencies =
-                            TryParse(() => ParseNuGetDepsJson(content, result.Path), result.Path, diagnostics);
-                        if (dependencies is not null)
-                        {
-                            nugetAvailable = true;
-                            nugetPackages.AddRange(dependencies);
-                        }
-                        break;
-                    }
-                    bool npm = IsNpmPackageManifestPath(result.Path);
-                    InstalledPackage? package = TryParse(() => npm
-                        ? ParseNpmPackageJson(content, result.Path) : ParsePipMetadata(content, result.Path),
-                        result.Path, diagnostics);
-                    if (package is not null)
-                    {
-                        (npm ? npmPackages : pipPackages).Add(package);
-                        if (npm)
-                        {
-                            npmRoots.Add((package.Name, ImagePath.GetDirectoryName(result.Path)));
-                        }
-                    }
-                    break;
+                dpkgPackages = parsedPackages;
+                Record(InstalledPackageEcosystem.Dpkg, parsedPackages, result.Path);
             }
+            else if (result.Path == ApkInstalledPath)
+            {
+                apkPackages = parsedPackages;
+                Record(InstalledPackageEcosystem.Apk, parsedPackages, result.Path);
+            }
+            else if (IsNuGetDepsPath(result.Path))
+            {
+                nugetAvailable = true;
+                nugetPackages.AddRange(parsedPackages);
+                Record(InstalledPackageEcosystem.NuGet, parsedPackages, result.Path, manifest.RuntimeTarget);
+            }
+            else if (IsNpmPackageManifestPath(result.Path))
+            {
+                InstalledPackage package = parsedPackages[0];
+                npmPackages.Add(package);
+                npmRoots.Add((package.Name, ImagePath.GetDirectoryName(result.Path)));
+                Record(InstalledPackageEcosystem.Npm, parsedPackages, result.Path);
+            }
+            else
+            {
+                pipPackages.AddRange(parsedPackages);
+                Record(InstalledPackageEcosystem.Pip, parsedPackages, result.Path);
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (cache is not null)
+        {
+            cache.Entries = nextCache;
         }
 
         Dictionary<InstalledPackageEcosystem, InstalledPackageEcosystemMetadata> ecosystems = new()
@@ -160,24 +219,76 @@ internal static class InstalledPackageReader
         return new InstalledPackageMetadata(ecosystems)
         {
             Diagnostics = diagnostics,
+            ScopedPackages = scoped.OrderBy(static p => p.Ecosystem).ThenBy(static p => p.Scope, StringComparer.Ordinal)
+                .ThenBy(static p => p.Name, StringComparer.Ordinal).ThenBy(static p => p.Version, StringComparer.Ordinal).ToArray(),
+            MetadataSources = sources.Values.OrderBy(static p => p.Ecosystem).ThenBy(static p => p.Path, StringComparer.Ordinal).ToArray(),
+            Coverage = new Dictionary<InstalledPackageEcosystem, int>
+            {
+                [InstalledPackageEcosystem.Npm] = npmManifests.Length,
+                [InstalledPackageEcosystem.Pip] = pipManifests.Length,
+                [InstalledPackageEcosystem.NuGet] = nugetManifests.Length,
+                [InstalledPackageEcosystem.Dpkg] = dpkgStatus is null ? 0 : 1,
+                [InstalledPackageEcosystem.Apk] = apkInstalled is null ? 0 : 1
+            }.ToDictionary(static p => p.Key, p => new PackageInventoryCoverage(p.Value, parsed[p.Key], p.Value - parsed[p.Key])
+            {
+                SkippedRecords = diagnostics.Count(d => sources.TryGetValue(d.Path, out var source) && source.Ecosystem == p.Key && source.Parsed)
+            }),
             NpmPackageRoots = npmRoots.GroupBy(item => item.Name, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key,
                     group => (IReadOnlyList<string>)[.. group.Select(item => item.Root)
                         .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
                     StringComparer.Ordinal)
         };
+
+        void Record(InstalledPackageEcosystem ecosystem, IReadOnlyList<InstalledPackage> records, string path, string? runtimeTarget = null)
+        {
+            parsed[ecosystem]++;
+            string? runtime = runtimeTarget ?? records.FirstOrDefault()?.RuntimeTarget;
+            sources[path] = new(ecosystem, path, Scope(ecosystem, path) +
+                (ecosystem == InstalledPackageEcosystem.NuGet ? "#" + runtime : ""), true);
+            foreach (InstalledPackage package in records)
+            {
+                string scope = ecosystem switch
+                {
+                    InstalledPackageEcosystem.Npm => ImagePath.GetDirectoryName(path),
+                    InstalledPackageEcosystem.Pip => ImagePath.GetDirectoryName(ImagePath.GetDirectoryName(path)),
+                    InstalledPackageEcosystem.NuGet => path + "#" + package.RuntimeTarget,
+                    _ => "system" + (package.Architecture is null ? "" : "/" + package.Architecture)
+                };
+                scoped.Add(new(ecosystem, scope, package.Name, package.Version, path));
+            }
+
+        }
+
+        static string Scope(InstalledPackageEcosystem ecosystem, string path) => ecosystem switch
+        {
+            InstalledPackageEcosystem.Npm => ImagePath.GetDirectoryName(path),
+            InstalledPackageEcosystem.Pip => ImagePath.GetDirectoryName(ImagePath.GetDirectoryName(path)),
+            InstalledPackageEcosystem.NuGet => path,
+            _ => "system"
+        };
     }
 
-    private static T? TryParse<T>(Func<T> parse, string path, List<InstalledPackageDiagnostic> diagnostics) where T : class
+    private static ParsedManifest ParseManifest(string path, byte[] bytes)
     {
+        List<InstalledPackageDiagnostic> skipped = [];
+        string? runtimeTarget = null;
         try
         {
-            return parse();
+            string content = StrictUtf8.GetString(bytes).TrimStart('\uFEFF');
+            IReadOnlyList<InstalledPackage> packages = path switch
+            {
+                DpkgStatusPath => ParseDpkgStatus(content, message => skipped.Add(new(path, message))),
+                ApkInstalledPath => ParseApkInstalled(content),
+                _ when IsNuGetDepsPath(path) => ParseNuGetDepsJson(content, path, target => runtimeTarget = target),
+                _ when IsNpmPackageManifestPath(path) => [ParseNpmPackageJson(content, path)],
+                _ => [ParsePipMetadata(content, path)]
+            };
+            return new(packages, null) { SkippedDiagnostics = skipped, RuntimeTarget = runtimeTarget };
         }
-        catch (InvalidDataException exception)
+        catch (Exception exception) when (exception is InvalidDataException or DecoderFallbackException)
         {
-            diagnostics.Add(new(path, exception.Message));
-            return null;
+            return new(null, new(path, exception.Message)) { SkippedDiagnostics = skipped };
         }
     }
 
@@ -234,7 +345,7 @@ internal static class InstalledPackageReader
         }
     }
 
-    internal static IReadOnlyList<InstalledPackage> ParseNuGetDepsJson(string content, string sourcePath)
+    internal static IReadOnlyList<InstalledPackage> ParseNuGetDepsJson(string content, string sourcePath, Action<string>? onTarget = null)
     {
         try
         {
@@ -256,6 +367,7 @@ internal static class InstalledPackageReader
             {
                 throw new InvalidDataException($"NuGet metadata '{sourcePath}' is missing runtime target '{targetName}'.");
             }
+            onTarget?.Invoke(targetName);
             List<InstalledPackage> packages = [];
             foreach (JsonProperty dependency in target.EnumerateObject())
             {
@@ -282,7 +394,7 @@ internal static class InstalledPackageReader
                 {
                     throw new InvalidDataException($"NuGet metadata '{sourcePath}' has an invalid package identity '{dependency.Name}'.");
                 }
-                packages.Add(new(name.ToLowerInvariant(), version));
+                packages.Add(new(name.ToLowerInvariant(), version) { RuntimeTarget = targetName });
             }
             return packages;
         }
@@ -312,24 +424,48 @@ internal static class InstalledPackageReader
         }
     }
 
-    internal static IReadOnlyList<InstalledPackage> ParseDpkgStatus(string content)
+    internal static IReadOnlyList<InstalledPackage> ParseDpkgStatus(string content, Action<string>? onSkipped = null)
     {
         List<InstalledPackage> packages = [];
         foreach (Dictionary<string, string> paragraph in ParseParagraphs(content, "dpkg status"))
         {
             if (!paragraph.TryGetValue("Status", out string? status))
             {
+                onSkipped?.Invoke("dpkg paragraph is missing its installation status.");
                 continue;
             }
             string[] states = status.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (states.Length != 3 || states[2] != "installed")
+            if (states.Length != 3)
+            {
+                onSkipped?.Invoke("dpkg paragraph has an invalid installation status.");
+                continue;
+            }
+            if (states[0] is not ("unknown" or "install" or "hold" or "deinstall" or "purge") ||
+                states[1] is not ("ok" or "reinstreq") ||
+                states[2] is not ("not-installed" or "config-files" or "half-installed" or "unpacked" or
+                    "half-configured" or "triggers-awaited" or "triggers-pending" or "installed"))
+            {
+                onSkipped?.Invoke("dpkg paragraph has an invalid installation status.");
+                continue;
+            }
+            if (states[2] != "installed")
             {
                 continue;
             }
 
-            packages.Add(new InstalledPackage(
-                GetRequiredField(paragraph, "Package", "installed dpkg paragraph"),
-                GetRequiredField(paragraph, "Version", "installed dpkg paragraph")));
+            try
+            {
+                packages.Add(new InstalledPackage(
+                    GetRequiredField(paragraph, "Package", "installed dpkg paragraph"),
+                    GetRequiredField(paragraph, "Version", "installed dpkg paragraph"))
+                {
+                    Architecture = paragraph.GetValueOrDefault("Architecture")
+                });
+            }
+            catch (InvalidDataException exception) when (onSkipped is not null)
+            {
+                onSkipped(exception.Message);
+            }
         }
 
         return packages;
@@ -342,6 +478,7 @@ internal static class InstalledPackageReader
         List<InstalledPackage> packages = [];
         string? name = null;
         string? version = null;
+        string? architecture = null;
         bool any = false;
         int lineNumber = 0;
 
@@ -355,9 +492,11 @@ internal static class InstalledPackageReader
                         : name,
                     string.IsNullOrWhiteSpace(version)
                         ? throw new InvalidDataException("apk installed paragraph is missing a nonempty 'V' field.")
-                        : version));
+                        : version)
+                { Architecture = architecture });
             }
             name = version = null;
+            architecture = null;
             any = false;
         }
 
@@ -382,6 +521,9 @@ internal static class InstalledPackageReader
                     break;
                 case 'V':
                     version ??= line[2..].Trim();
+                    break;
+                case 'A':
+                    architecture ??= line[2..].Trim();
                     break;
             }
         }

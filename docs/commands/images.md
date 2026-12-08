@@ -10,6 +10,8 @@ All image commands support [platform resolution](../platform-resolution.md) via 
 | [`ls`](#ls) | List image filesystem entries and layer provenance |
 | [`cat`](#cat) | Write an image file to standard output |
 | [`extract`](#extract) | Extract an image file or directory |
+| [`compare semantic`](#compare-semantic) | Compare effective filesystem, scoped packages, configuration, layers, and sizes without a UI |
+| [`compare report`](#compare-report) | Render a Markdown report from semantic comparison JSON |
 | [`compare metadata`](#compare-metadata) | Compare image configuration and platform metadata |
 | [`compare layers`](#compare-layers) | Compare the layers of two images |
 | [`compare files`](#compare-files) | Compare the file contents of two images |
@@ -65,6 +67,7 @@ It does not disable TLS, downgrade connections, or try another endpoint.
 |---|---|---|---|
 | `inspect`, `dockerfile` | Supported | Supported | Supported |
 | `os` | Linux and Windows | Supported | Metadata identification; errors if the OS cannot be identified |
+| `compare semantic` | Supported | Supported, including mixed sources; original compressed sizes/download estimates unavailable | Supported filesystem subset; package inventory unavailable |
 | `compare metadata`, `compare layers` | Supported | Supported, including mixed sources | Supported without filesystem analysis |
 | `explore`, `ls`, `cat`, `extract` | Supported for Linux and Windows | Supported for Linux images | Supported with Windows filesystem limitations below |
 | `compare files` | Supported | Supported | Not supported |
@@ -155,7 +158,7 @@ its layers, see which files each layer adds, changes, or deletes, find wasted
 space, and compare it with another version of the image.
 
 ```console
-dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>]
+dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--output <tui|html>] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>]
 ```
 
 - `--layer <n>` starts with layer `n` selected.
@@ -165,12 +168,24 @@ dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-im
   to indicate several images comprising an image hierarchy.
   If you leave it out, the explorer uses the base image recorded in the
   image's annotations, when there is one.
-- `--no-mouse` turns off mouse support so you can select text in the terminal
-  normally.
+- `--no-mouse` turns off mouse support in the terminal explorer so you can
+  select text normally.
+- `--output html` writes a self-contained, interactive report to standard output.
+  The default, `tui`, opens the terminal explorer. See [HTML reports](#html-reports).
+
+### HTML reports
+
+HTML reports provide essentially the same interface as the
+[`image explore`](#explore) terminal explorer.
+
+```console
+dredge image explore my-image:dev --output html > report.html
+dredge image explore my-image:base --compare my-image:dev --output html > comparison.html
+```
 
 ### Browsing layers and files
 
-The explorer opens with a list of layers on one side and the files they
+The terminal explorer opens with a list of layers on one side and the files they
 change on the other. Select a layer to see its files, press `Tab` to move
 between the two panes, and press `a` to see the whole filesystem instead of
 just that layer's changes. Press `Enter` to preview a file, `o` to open it in
@@ -429,13 +444,82 @@ Keep these limitations in mind:
 
 ### Shared layer cache
 
-`explore`, `ls`, `cat`, `extract`, `save-layers`, `compare files`, and Linux `os` share a
+`explore`, `ls`, `cat`, `extract`, `save-layers`, `compare semantic`,
+`compare files`, and Linux `os` share a
 persistent cache to reduce repeated layer downloads. Registry access is still
 required for registry sources, even when image layers are cached. Daemon-only
 commands require the selected Docker engine instead.
 
 See [Configure the layer cache](../settings.md#configure-the-layer-cache) for
 cache locations, storage limits, and cleanup.
+
+## Compare semantic
+
+Compare two images without opening the interactive explorer:
+
+```shell
+dredge image compare semantic <base> <target> [--output text|json]
+  [--scope files|packages|config|layers|sizes ...]
+  [--ignore-path <glob> ...] [--include-timestamps] [--limit <n>] [--no-color]
+  [--os <os>] [--arch <arch>] [--os-version <version>]
+  [--docker-context <context> | --docker-host <endpoint>]
+```
+
+By default, Dredge compares all five scopes. Repeat `--scope` to select only the
+sections you need:
+
+```shell
+dredge image compare semantic app:previous app:current --scope files --scope packages
+```
+
+The scopes compare:
+
+- `files`: effective filesystem contents and metadata.
+- `packages`: versions found in supported package databases.
+- `config`: image configuration.
+- `layers`: layer history and distribution metadata.
+- `sizes`: image and filesystem payload sizes.
+
+Filesystem and package comparisons support Linux and Windows images. Other
+operating systems are not interpreted using Linux filesystem rules. Package
+results only cover metadata Dredge can discover in npm, dpkg, apk, pip, and
+NuGet formats.
+
+Use `--ignore-path` to exclude matching filesystem paths. It does not filter
+other scopes. Globs use `/`; `*` and `?` match within a path segment, while
+`**` can match across segments. Use `--include-timestamps` to compare file
+timestamps.
+
+```shell
+dredge image compare semantic app:previous app:current --scope files --ignore-path 'var/log/**'
+```
+
+Use `--output json` for a complete machine-readable report. Text output limits
+details to 100 rows by default; change this with `--limit`. JSON follows the
+[`image-compare-v1.schema.json`](../schemas/image-compare-v1.schema.json)
+schema and is not limited by `--limit`. Review JSON output before sharing it,
+because image configuration may contain sensitive values.
+
+## Compare report
+
+Render Markdown tables from a saved `image compare semantic --output json`
+result. This command reads the JSON without contacting either image source.
+
+```shell
+dredge image compare report comparison.json > report.md
+```
+
+| Option | Behavior |
+|---|---|
+| `--limit <n>` | Show up to `n` change rows across all sections. Defaults to `50`; `0` omits change details and `-1` includes every change row. |
+| `--incomplete fail\|warn` | Return exit code `1` for incomplete analysis with `fail` (default), or `0` with `warn`. Both render the incomplete report. |
+
+Pass `-` instead of a filename to read standard input. Complete comparisons
+return `0`, whether equal or different. Input and rendering errors return `1`
+regardless of `--incomplete`.
+
+The report summarizes image identities, platforms, sizes, and detected changes
+in tables.
 
 ## Compare metadata
 

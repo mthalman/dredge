@@ -28,6 +28,21 @@ The solution requires the .NET 11 SDK (see `global.json`). The application and a
 
 Target frameworks are defined once in `src/Directory.Build.props`: `DredgeTargetFrameworks` lists every shipped framework, and `DredgeTargetFramework` is the newest one, used by tests and published executables. Workflows and the Dockerfile read `DredgeTargetFramework` with `dotnet msbuild -getProperty` rather than hard-coding it. NuGet package versions are managed centrally in `src/Directory.Packages.props`; `PackageReference` items must not specify `Version`.
 
+HTML report browser tests are opt-in. From `src/`, install Playwright Chromium
+and set `DREDGE_HTML_BROWSER_TESTS=1` to run them:
+
+```shell
+pwsh Valleysoft.Dredge.Tests/bin/Release/net11.0/playwright.ps1 install chromium
+dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj -c Release -e DREDGE_HTML_BROWSER_TESTS=1 --filter-class Valleysoft.Dredge.Tests.HtmlReportBrowserTests
+```
+
+Without the opt-in, browser tests must skip before accessing `fixture.Data` or
+other browser fixture members. For the non-container, non-browser suite, use:
+
+```shell
+dotnet test --no-restore -v normal -c Release --filter "Category!=Integration&Category!=Browser"
+```
+
 ## Architecture
 
 ### Project structure

@@ -77,6 +77,17 @@ internal static class JsonHelper
         JsonSerializer.Deserialize<T>(json, options ?? Settings);
 
     [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2026",
+        Justification = "All application JSON types are registered in DredgeJsonContext.")]
+    [UnconditionalSuppressMessage(
+        "AOT",
+        "IL3050",
+        Justification = "All application JSON types are registered in DredgeJsonContext.")]
+    public static T? Deserialize<T>(JsonElement element, JsonSerializerOptions? options = null) =>
+        JsonSerializer.Deserialize<T>(element, options ?? Settings);
+
+    [UnconditionalSuppressMessage(
         "AOT",
         "IL3050",
         Justification = "The reflection resolver is used only when dynamic code is supported; AOT uses source-generated resolvers.")]
