@@ -34,6 +34,8 @@ jobs:
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
 
       - name: Install dependencies
         run: dotnet restore
@@ -64,6 +66,8 @@ jobs:
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
 
       - name: Install dependencies
         run: dotnet restore
@@ -95,6 +99,8 @@ jobs:
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
 
       - name: Install dependencies
         run: dotnet restore
@@ -126,6 +132,8 @@ jobs:
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
 
       - name: Install dependencies
         run: dotnet restore
@@ -160,13 +168,6 @@ jobs:
         run: |
           apk add --no-cache git bash
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install .NET 10 for CLI process tests
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        with:
-          dotnet-version: 10.0.x
-        env:
-          DOTNET_INSTALL_DIR: /usr/share/dotnet
 
       - name: Install dependencies
         run: dotnet restore
@@ -205,7 +206,9 @@ jobs:
 
       # The executable is checked statically and is not uploaded as an artifact.
       - name: Publish
-        run: dotnet publish Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -r linux-x64 -p:PublishAot=true -o "$RUNNER_TEMP/native-aot" -warnaserror
+        run: |
+          tfm="$(dotnet msbuild Valleysoft.Dredge/Valleysoft.Dredge.csproj -getProperty:DredgeTargetFramework)"
+          dotnet publish Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -f "$tfm" -r linux-x64 -p:PublishAot=true -o "$RUNNER_TEMP/native-aot" -warnaserror
 
       - name: Check Native AOT output
         working-directory: .

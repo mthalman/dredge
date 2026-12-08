@@ -90,6 +90,7 @@ the interactive explorer.
 ### .NET global tool
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 before installing or updating the tool.
 
 ```console

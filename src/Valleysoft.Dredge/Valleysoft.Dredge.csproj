@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>$(DredgeTargetFrameworks)</TargetFrameworks>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>dredge</AssemblyName>
@@ -58,23 +58,23 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Docker.DotNet.Enhanced" Version="4.3.3" />
-    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
-    <PackageReference Include="Spectre.Console" Version="0.57.2" />
-    <PackageReference Include="System.CommandLine" Version="3.0.0" />
-    <PackageReference Include="Terminal.Gui" Version="2.5.0" />
+    <PackageReference Include="Docker.DotNet.Enhanced" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Terminal.Gui" />
     <!--
       The explorer does not use Terminal.Gui's Markdown or syntax-highlighting views.
       Excluding their dependencies saves about 7.5 MB and a native library per platform.
       The test project excludes them too, so the explorer UI tests run without them.
     -->
-    <PackageReference Include="Markdig" Version="1.5.1" ExcludeAssets="runtime" />
-    <PackageReference Include="Onigwrap" Version="1.0.11" ExcludeAssets="all" />
-    <PackageReference Include="TextMateSharp" Version="2.0.4" ExcludeAssets="runtime" />
-    <PackageReference Include="TextMateSharp.Grammars" Version="2.0.4" ExcludeAssets="runtime" />
-    <PackageReference Include="Valleysoft.DockerCredsProvider" Version="3.0.0" />
-    <PackageReference Include="Valleysoft.DockerfileModel" Version="4.0.0" />
-    <PackageReference Include="Valleysoft.DockerRegistryClient" Version="8.0.0" />
+    <PackageReference Include="Markdig" ExcludeAssets="runtime" />
+    <PackageReference Include="Onigwrap" ExcludeAssets="all" />
+    <PackageReference Include="TextMateSharp" ExcludeAssets="runtime" />
+    <PackageReference Include="TextMateSharp.Grammars" ExcludeAssets="runtime" />
+    <PackageReference Include="Valleysoft.DockerCredsProvider" />
+    <PackageReference Include="Valleysoft.DockerfileModel" />
+    <PackageReference Include="Valleysoft.DockerRegistryClient" />
   </ItemGroup>
 
 </Project>

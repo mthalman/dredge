@@ -98,7 +98,9 @@ jobs:
 
       - name: Publish
         if: ${{ !matrix.musl }}
-        run: dotnet publish src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -r "$RID" -p:PublishAot=true -o publish
+        run: |
+          tfm="$(dotnet msbuild src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -getProperty:DredgeTargetFramework)"
+          dotnet publish src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -f "$tfm" -r "$RID" -p:PublishAot=true -o publish
 
       # JavaScript actions cannot run in Alpine job containers on arm64 runners,
       # so the musl build runs the AOT SDK image through docker on the native
@@ -106,7 +108,7 @@ jobs:
       - name: Publish in Alpine
         if: ${{ matrix.musl }}
         env:
-          MUSL_AOT_SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:10.0-alpine-aot@sha256:3d32f66190407b9bcff337dfa4bb591cb7c6378b7cc6b1e5f688d8badf917c71
+          MUSL_AOT_SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot@sha256:a6a89666d050f5d4806aa03edbc677291c7fb92191b5b2a8f3bccdec869ab87a
         run: |
           docker run --rm \
             --user "$(id -u):$(id -g)" \
@@ -119,7 +121,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             "$MUSL_AOT_SDK_IMAGE" \
-            sh -c 'mkdir -p "$HOME" && dotnet publish src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -r "$RID" -p:PublishAot=true -o publish'
+            sh -c 'mkdir -p "$HOME" && tfm="$(dotnet msbuild src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -getProperty:DredgeTargetFramework)" && dotnet publish src/Valleysoft.Dredge/Valleysoft.Dredge.csproj -c Release -f "$tfm" -r "$RID" -p:PublishAot=true -o publish'
 
       - name: Check Native AOT output
         run: bash .github/scripts/check-native-aot-output.sh publish "$RID"
