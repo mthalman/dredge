@@ -22,7 +22,7 @@ Each executable has a matching `.sha256sum` file.
 ## Check platform requirements
 
 The executables support the operating system versions that
-[.NET 10 supports](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md),
+[.NET 11 supports](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md),
 with this additional Linux requirement:
 
 - **glibc executables** are built on Ubuntu 24.04 and are supported on glibc

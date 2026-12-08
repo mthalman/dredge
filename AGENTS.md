@@ -22,13 +22,17 @@ dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj --n
 dotnet test --project Valleysoft.Dredge.Analyzers.Tests/Valleysoft.Dredge.Analyzers.Tests.csproj -c Release --no-restore
 ```
 
-When filtering tests, select the test project explicitly. Under the .NET 10 test runner, an unrelated project with no matching tests causes the solution-level command to fail.
+When filtering tests, select the test project explicitly. Under the .NET 11 test runner, an unrelated project with no matching tests causes the solution-level command to fail.
+
+The solution requires the .NET 11 SDK (see `global.json`). The application and analyzer projects target `net10.0` and `net11.0`; test projects target `net11.0`.
+
+Target frameworks are defined once in `src/Directory.Build.props`: `DredgeTargetFrameworks` lists every shipped framework, and `DredgeTargetFramework` is the newest one, used by tests and published executables. Workflows and the Dockerfile read `DredgeTargetFramework` with `dotnet msbuild -getProperty` rather than hard-coding it. NuGet package versions are managed centrally in `src/Directory.Packages.props`; `PackageReference` items must not specify `Version`.
 
 HTML report browser tests are opt-in. From `src/`, install Playwright Chromium
 and set `DREDGE_HTML_BROWSER_TESTS=1` to run them:
 
 ```shell
-pwsh Valleysoft.Dredge.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+pwsh Valleysoft.Dredge.Tests/bin/Release/net11.0/playwright.ps1 install chromium
 dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj -c Release -e DREDGE_HTML_BROWSER_TESTS=1 --filter-class Valleysoft.Dredge.Tests.HtmlReportBrowserTests
 ```
 
@@ -38,8 +42,6 @@ other browser fixture members. For the non-container, non-browser suite, use:
 ```shell
 dotnet test --no-restore -v normal -c Release --filter "Category!=Integration&Category!=Browser"
 ```
-
-The solution requires the .NET 10 SDK (see `global.json`). The main and test projects target `net10.0`.
 
 ## Architecture
 
@@ -82,7 +84,7 @@ Unsupported declarations produce compiler errors, and the generator emits no acc
 
 ## Conventions
 
-- C# 14 (the .NET 10 default), nullable reference types enabled, implicit usings enabled.
+- C# 14 for `net10.0` and C# 15 for `net11.0` (the framework defaults), nullable reference types enabled, implicit usings enabled.
 - `IDE0290` (primary constructor suggestion) is suppressed — the codebase uses traditional constructors.
 - JSON serialization uses System.Text.Json. Shared settings are in `JsonHelper.Settings`.
 - Console output uses `Spectre.Console` for rich rendering (tables, colors, markup).

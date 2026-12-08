@@ -1,0 +1,10 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- The newest supported framework. Tests and published executables target it. -->
+    <DredgeTargetFramework>net11.0</DredgeTargetFramework>
+    <!-- All frameworks shipped in the global tool package. -->
+    <DredgeTargetFrameworks>net10.0;$(DredgeTargetFramework)</DredgeTargetFrameworks>
+  </PropertyGroup>
+
+</Project>
