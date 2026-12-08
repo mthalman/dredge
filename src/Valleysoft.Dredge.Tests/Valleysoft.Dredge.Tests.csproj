@@ -25,9 +25,9 @@
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
 
-  <!-- Keep in sync with Valleysoft.Dredge.csproj so the explorer is tested without these. -->
+  <!-- Keep the syntax-highlighting exclusions in sync with Valleysoft.Dredge.csproj. -->
   <ItemGroup>
-    <PackageReference Include="Markdig" Version="1.6.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="Onigwrap" Version="1.0.11" ExcludeAssets="all" />
     <PackageReference Include="TextMateSharp" Version="2.0.5" ExcludeAssets="runtime" />
     <PackageReference Include="TextMateSharp.Grammars" Version="2.0.5" ExcludeAssets="runtime" />

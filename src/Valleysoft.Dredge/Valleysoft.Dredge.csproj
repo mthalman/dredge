@@ -67,12 +67,8 @@
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
     <PackageReference Include="System.CommandLine" Version="2.0.14" />
     <PackageReference Include="Terminal.Gui" Version="2.6.0" />
-    <!--
-      The explorer does not use Terminal.Gui's Markdown or syntax-highlighting views.
-      Excluding their dependencies saves about 7.5 MB and a native library per platform.
-      The test project excludes them too, so the explorer UI tests run without them.
-    -->
-    <PackageReference Include="Markdig" Version="1.6.0" ExcludeAssets="runtime" />
+    <!-- The compare report uses Markdig; exclude only unused syntax-highlighting dependencies. -->
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="Onigwrap" Version="1.0.11" ExcludeAssets="all" />
     <PackageReference Include="TextMateSharp" Version="2.0.5" ExcludeAssets="runtime" />
     <PackageReference Include="TextMateSharp.Grammars" Version="2.0.5" ExcludeAssets="runtime" />

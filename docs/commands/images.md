@@ -11,6 +11,7 @@ All image commands support [platform resolution](../platform-resolution.md) via 
 | [`cat`](#cat) | Write an image file to standard output |
 | [`extract`](#extract) | Extract an image file or directory |
 | [`compare semantic`](#compare-semantic) | Compare effective filesystem, scoped packages, configuration, layers, and sizes without a UI |
+| [`compare report`](#compare-report) | Render a Markdown report from semantic comparison JSON |
 | [`compare metadata`](#compare-metadata) | Compare image configuration and platform metadata |
 | [`compare layers`](#compare-layers) | Compare the layers of two images |
 | [`compare files`](#compare-files) | Compare the file contents of two images |
@@ -498,6 +499,27 @@ details to 100 rows by default; change this with `--limit`. JSON follows the
 [`image-compare-v1.schema.json`](../schemas/image-compare-v1.schema.json)
 schema and is not limited by `--limit`. Review JSON output before sharing it,
 because image configuration may contain sensitive values.
+
+## Compare report
+
+Render Markdown tables from a saved `image compare semantic --output json`
+result. This command reads the JSON without contacting either image source.
+
+```shell
+dredge image compare report comparison.json > report.md
+```
+
+| Option | Behavior |
+|---|---|
+| `--limit <n>` | Show up to `n` change rows across all sections. Defaults to `50`; `0` omits change details and `-1` includes every change row. |
+| `--incomplete fail\|warn` | Return exit code `1` for incomplete analysis with `fail` (default), or `0` with `warn`. Both render the incomplete report. |
+
+Pass `-` instead of a filename to read standard input. Complete comparisons
+return `0`, whether equal or different. Input and rendering errors return `1`
+regardless of `--incomplete`.
+
+The report summarizes image identities, platforms, sizes, and detected changes
+in tables.
 
 ## Compare metadata
 
