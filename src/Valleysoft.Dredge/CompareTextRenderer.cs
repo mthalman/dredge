@@ -84,9 +84,9 @@ internal static class CompareTextRenderer
             Line("Sizes");
             foreach (CompareSize size in result.Sizes.OrderBy(static item => item.Name, StringComparer.Ordinal))
             {
-                string before = FormatBytes(size.BaseBytes);
-                string after = FormatBytes(size.TargetBytes);
-                string delta = size.DeltaBytes is long bytes ? FormatDelta(bytes) : "unavailable";
+                string before = CompareSizeFormatter.FormatBytes(size.BaseBytes);
+                string after = CompareSizeFormatter.FormatBytes(size.TargetBytes);
+                string delta = CompareSizeFormatter.FormatDelta(size.DeltaBytes);
                 string estimate = size.Estimate ? " (estimate)" : "";
                 Line($"  {Humanize(size.Name)}: {before} -> {after} ({delta}){estimate}");
             }
@@ -259,23 +259,6 @@ internal static class CompareTextRenderer
             "changed" => $"{@base?.GetRawText()} -> {target?.GetRawText()}",
             _ => throw new InvalidOperationException($"Unsupported value difference kind '{kind}'.")
         };
-
-    private static string FormatBytes(long? bytes)
-    {
-        if (bytes is null) { return "unavailable"; }
-        string[] units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-        double value = bytes.Value;
-        int unit = 0;
-        while (Math.Abs(value) >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-        return $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {units[unit]}";
-    }
-
-    private static string FormatDelta(long bytes) =>
-        bytes > 0 ? $"+{FormatBytes(bytes)}" : FormatBytes(bytes);
 
     private static string Humanize(string value) =>
         value switch

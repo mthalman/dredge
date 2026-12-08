@@ -52,19 +52,18 @@ public sealed class ExplorerClipboardTests
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 }
 
-// The UI tests prove the explorer works without Terminal.Gui's Markdown and
-// syntax-highlighting dependencies only if those assemblies are really absent.
+// The UI tests prove the explorer works without Terminal.Gui's syntax-highlighting
+// dependencies only if those assemblies are really absent.
 public sealed class ExplorerDependencyTests
 {
     [Theory]
-    [InlineData("Markdig")]
     [InlineData("Onigwrap")]
     [InlineData("TextMateSharp")]
     [InlineData("TextMateSharp.Grammars")]
-    public void ExcludedTerminalGuiDependencyIsNotDeployed(string assembly)
+    public void ExcludedSyntaxHighlightingDependencyIsNotDeployed(string assembly)
     {
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, assembly + ".dll")),
-            $"{assembly}.dll is deployed; keep its ExcludeAssets entries in sync with Valleysoft.Dredge.csproj.");
+            $"{assembly}.dll is deployed; keep its ExcludeAssets entry in sync with Valleysoft.Dredge.csproj.");
     }
 }
 
