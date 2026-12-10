@@ -66,6 +66,7 @@
     <PackageReference Include="MinVer" PrivateAssets="all" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="System.Text.Json" />
     <PackageReference Include="Terminal.Gui" />
     <!-- The compare report uses Markdig; exclude only unused syntax-highlighting dependencies. -->
     <PackageReference Include="Markdig" />
