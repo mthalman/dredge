@@ -24,8 +24,8 @@
     <PackageVersion Include="Valleysoft.DockerCredsProvider" Version="3.0.1" />
     <PackageVersion Include="Valleysoft.DockerfileModel" Version="5.0.0" />
     <PackageVersion Include="Valleysoft.DockerRegistryClient" Version="8.0.1" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
 </Project>
