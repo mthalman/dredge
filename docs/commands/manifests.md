@@ -1,24 +1,34 @@
 # Manifest commands
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`get`](#get) | Get a manifest |
-| [`digest`](#digest) | Get the digest of a manifest |
-| [`resolve`](#resolve) | Resolve a manifest to a platform-specific digest |
-| [`delete`](#delete) | Delete a manifest and all tags pointing to it |
+Query, resolve, and delete container manifests and manifest lists from a
+registry. `dredge manifest` commands operate on registry references only and do
+not accept `docker://` prefixes.
+
+| Subcommand | Description |
+| --- | --- |
+| [`get`](#get) | Print the raw manifest or manifest list JSON |
+| [`digest`](#digest) | Print the top-level content digest of a manifest or manifest list |
+| [`resolve`](#resolve) | Resolve a manifest list to a platform-specific `<repo>@<digest>` reference |
+| [`delete`](#delete) | Delete a manifest and untag every tag pointing to its digest |
 
 ## Get
 
-Returns the manifest of the specified image name.
+Prints the raw JSON manifest or manifest list for `<image>` (omitting a tag or
+digest defaults to `:latest`).
 
-```console
+```shell
 dredge manifest get <image>
 ```
 
 Example:
 
-```console
+```shell
 dredge manifest get ubuntu:22.04
+```
+
+Output (abbreviated):
+
+```json
 {
   "manifests": [
     {
@@ -27,20 +37,6 @@ dredge manifest get ubuntu:22.04
       "digest": "sha256:817cfe4672284dcbfee885b1a66094fd907630d610cab329114d036716be49ba",
       "platform": {
         "architecture": "amd64",
-        "os": "linux",
-        "os.version": null,
-        "os.features": [],
-        "variant": null,
-        "features": []
-      }
-    },
---- <cut> ---
-    {
-      "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
-      "size": 529,
-      "digest": "sha256:75f39282185d9d952d5d19491a0c98ed9f798b0251c6d9a026e5b71cc2bf4de3",
-      "platform": {
-        "architecture": "s390x",
         "os": "linux",
         "os.version": null,
         "os.features": [],
@@ -56,97 +52,103 @@ dredge manifest get ubuntu:22.04
 
 ## Digest
 
-Returns the digest of the specified image name.
+Prints the registry content digest (`Docker-Content-Digest`) of `<image>`
+without resolving child manifests of a manifest list.
 
-```console
+```shell
 dredge manifest digest <image>
 ```
 
 Example:
 
-```console
+```shell
 dredge manifest digest ubuntu:22.04
+```
+
+Output:
+
+```text
 sha256:4b1d0c4a2d2aaf63b37111f34eb9fa89fa1bf53dd6e4ca954d47caebca4005c2
 ```
 
 ## Resolve
 
-Resolves a manifest list to a platform-specific, fully-qualified image digest. This is useful for getting the digest of a specific platform from a multi-arch tag.
+Resolves a manifest list or image index to a single platform's digest-qualified
+image reference using [platform resolution](../platform-resolution.md).
 
-This command supports [platform resolution](../platform-resolution.md) via `--os`, `--arch`, and `--os-version` options.
-
-```console
+```shell
 dredge manifest resolve <image> [--os <os>] [--arch <arch>] [--os-version <version>]
 ```
 
 Example:
 
-```console
+```shell
 dredge manifest resolve ubuntu:22.04 --os linux --arch amd64
+```
+
+Output:
+
+```text
 library/ubuntu@sha256:817cfe4672284dcbfee885b1a66094fd907630d610cab329114d036716be49ba
 ```
 
 ## Delete
 
-Deletes one manifest by digest, or resolves an explicit tag to a digest and
-deletes that manifest. **All tags in the repository pointing to the deleted
-manifest are affected**, not just the tag supplied on the command line.
-To remove only a tag association, use [`tag delete`](tags.md#delete).
+Deletes a manifest by digest (or resolves an explicit `:tag` to its digest and
+deletes that manifest). **Every tag in the repository pointing to the deleted
+manifest digest stops resolving**, not just the tag passed on the command line.
+To remove a single tag association without deleting the manifest, use
+[`dredge tag delete`](tags.md#delete).
 
-The registry must enable deletion and your credentials must have delete
-permission. See [authentication](../authentication.md#deletion-permissions).
+Your registry must enable manifest deletion and grant delete permission to your
+credentials; see [Deletion permissions](../authentication.md#deletion-permissions).
 
-```console
-dredge manifest delete <image>:<tag> [--yes]
-dredge manifest delete <image>@<digest> [--yes]
+```shell
+dredge manifest delete <image>:<tag> [--yes|-y]
+dredge manifest delete <image>@<digest> [--yes|-y]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--yes`, `-y` | Skip confirmation; required when standard input is redirected |
+| --- | --- |
+| `--yes`, `-y` | Skip the interactive confirmation prompt; required when `stdin` is redirected |
 
-An explicit tag or digest is required. A bare repository name does not imply
-`:latest`. The command accepts one reference and has no platform-selection
-or recursive-deletion options.
+Keep these confirmation and validation rules in mind:
 
-Without `--yes`, Dredge inspects the top-level manifest and displays its
-resolved digest and the deletion warning on stderr. Dredge does not enumerate
-the other tags that point to that digest. Press `y` to confirm, or `n` or Enter
-to cancel; the default is No. The confirmed digest is used for deletion even
-if the tag changes while you are answering the prompt.
-Canceled operations return a nonzero exit code.
+- **Explicit `:tag` or `@digest` required:** Bare repository names do not
+  default to `:latest`.
+- **Interactive confirmation:** Without `--yes`, Dredge fetches the top-level
+  manifest, prints its resolved digest and impact warning to `stderr`, and
+  prompts `[y/N]` (default `No`). Dredge deletes that exact confirmed digest
+  even if the tag moves while you answer. Declining exits with `1`.
+- **Non-interactive execution:** When `stdin` is redirected, piped input is not
+  accepted as confirmation; pass `--yes`.
 
-For scripts and redirected stdin, pass `--yes`; piped confirmation is not
-accepted. This option skips confirmation only. Missing manifests, disabled
-deletion, authentication failures, and permission errors still fail.
+Prompt before deleting a tag's manifest:
 
-Example (prompts before deleting):
-
-```console
+```shell
 dredge manifest delete registry.example.com/team/app:old
 ```
 
-Example using an explicit digest (deletes immediately without prompting):
+Delete a manifest by digest without prompting:
 
-```console
+```shell
 dredge manifest delete registry.example.com/team/app@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --yes
+```
+
+Output:
+
+```text
 Deleted manifest 'registry.example.com/team/app@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'.
 ```
 
 ### Manifest lists and storage cleanup
 
-A Docker manifest list or OCI image index is deleted as a whole. Dredge does
-not select a platform, and persisted platform settings do not affect deletion.
-The confirmation identifies the list/index and warns that all platforms become
-unavailable through its associated tags and index digest.
+`manifest delete` does not filter by platform or consult saved `platform.*`
+settings. Targeting a Docker manifest list or OCI image index deletes that
+index document as a whole, leaving child platform manifests, config blobs,
+layers, and referrers untouched (though Dredge updates fallback referrers tags
+when deleting a subject-bearing manifest).
 
-Dredge does **not** delete the child manifests, configuration blobs, layers,
-or attached artifacts. To delete a particular platform manifest, explicitly
-target its digest; doing so may break other indexes that reference it.
-The registry client maintains referrers fallback metadata where needed when
-deleting a subject-bearing manifest.
-
-There is no cascade-to-layers option. Physical storage reclamation depends on
-registry retention policies and garbage collection. Child manifests left
-behind after index deletion can still reference layers, so deleting an index
-does not necessarily make those layers eligible for garbage collection.
+Deleting a child platform digest directly can break any image index that still
+references it. Reclaiming physical blob storage depends on the registry's
+retention rules and garbage collector.

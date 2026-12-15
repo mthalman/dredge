@@ -93,7 +93,7 @@ Unsupported declarations produce compiler errors, and the generator emits no acc
 
 ## Pull request release labels
 
-Follow the pinned [release-automation author guide](https://github.com/mthalman/release-automation/blob/90551757fe8b061d4dff1a4cab12f10e58f07201/docs/author-guide.md)
+Follow the pinned [release-automation author guide](https://github.com/mthalman/release-automation/blob/dbda9774dde7b70af4eb22be7257ee9cd17c2d6f/docs/author-guide.md)
 and [local contributor guidance](CONTRIBUTING.md#label-pull-requests).
 
 - Before opening or updating a PR, resolve any caller `config-path` at the

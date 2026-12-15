@@ -1,46 +1,42 @@
 # Repository commands
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`list`](#list) | List the repositories in a registry |
+Query repository names from registries that expose the `/v2/_catalog` endpoint.
+
+| Subcommand | Description |
+| --- | --- |
+| [`list`](#list) | List repositories in a registry catalog |
 
 ## List
 
-Returns the list of repositories from the specified registry.
+Lists repositories in `<registry>`. Docker Hub does not implement the OCI
+`/v2/_catalog` endpoint and is not supported by this command.
 
-> **Note:** Not supported for Docker Hub.
-
-```console
+```shell
 dredge repo list <registry> [--limit <count>] [--output <json|text>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--limit` | Return at most this many repositories; must be greater than zero |
-| `--output` | Output format: `json` (default) or `text` |
+| --- | --- |
+| `--limit <count>` | Collect at most `<count>` repositories (`> 0`) before sorting and printing |
+| `--output <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
 
-Without `--limit`, Dredge retrieves all result pages. With `--limit <count>`,
-Dredge returns the first `<count>` repositories provided by the registry, then
-sorts those repositories before writing them. Dredge stops requesting pages
-once it has collected the requested number of repositories. The command does
-not return a continuation value for retrieving later repositories. Text output
-writes one repository per line.
+By default, Dredge lists all repositories. `--limit <count>` restricts the
+results to at most that many repositories, sorted for display.
 
 Example:
 
-```console
-dredge repo list mcr.microsoft.com
+```shell
+dredge repo list mcr.microsoft.com --limit 5
+```
+
+Output:
+
+```json
 [
   "acc/samples/acc-perl",
   "acc/samples/attestation-inproc",
   "acc/samples/attestation-outproc",
   "acc/samples/attested-tls-inproc",
-  "acc/samples/attested-tls-outproc",
---- <cut> ---
-  "windows/servercore/iis",
-  "windows/servercore/iis/insider",
-  "windows/servercore/insider",
-  "windowsprotocoltestsuites",
-  "wwllab/skills/skills-extractor-cognitive-search"
+  "acc/samples/attested-tls-outproc"
 ]
 ```

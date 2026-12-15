@@ -1,35 +1,42 @@
 # Referrer commands
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`list`](#list) | List the referrers to a manifest |
-| [`check`](#check) | Check for required OCI referrer artifact types |
-| [`inspect`](#inspect) | Inspect an OCI artifact referenced by an image |
-| [`get`](#get) | Retrieve an OCI artifact payload |
+List, verify, inspect, and download OCI artifacts (such as signatures, SBOMs,
+and attestations) attached to a manifest through the
+[OCI Referrers API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#listing-referrers).
+
+| Subcommand | Description |
+| --- | --- |
+| [`list`](#list) | List referrer descriptors attached to a manifest as an OCI image index |
+| [`check`](#check) | Verify that required referrer artifact types exist on a manifest |
+| [`inspect`](#inspect) | Show metadata and payload details for one referrer artifact |
+| [`get`](#get) | Stream or save a referrer artifact payload |
 
 ## List
 
-Returns the referrers to the specified manifest. This uses the [OCI Referrers API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#listing-referrers).
+Prints an OCI image index JSON document listing the referrers attached to
+`<image>`.
 
-```console
+```shell
 dredge referrer list <image> [--artifact-type <type>] [--limit <count>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--artifact-type` | Filter results by artifact media type |
-| `--limit` | Return at most this many referrers; must be greater than zero |
+| --- | --- |
+| `--artifact-type <type>` | Filter referrers by exact artifact media type |
+| `--limit <count>` | Return at most `<count>` referrers (`> 0`) |
 
-Without `--limit`, Dredge retrieves all result pages. With `--limit <count>`,
-Dredge returns the first `<count>` referrers in the order provided by the
-registry. Dredge stops requesting pages once it has collected the requested
-number of referrers. The command does not return a continuation value for
-retrieving later referrers. Output remains an OCI image index JSON document.
+By default, Dredge lists all referrers. `--limit` restricts the results to at
+most the requested number.
 
 Example:
 
-```console
+```shell
 dredge referrer list mcr.microsoft.com/dotnet/core/sdk:latest
+```
+
+Output:
+
+```json
 {
   "manifests": [
     {
@@ -52,45 +59,63 @@ dredge referrer list mcr.microsoft.com/dotnet/core/sdk:latest
 
 ## Check
 
-Checks that an image has every required OCI referrer artifact type. Tagged
-references are resolved to their manifest digest, and all pages of referrers
-are checked.
+Resolves `<image>` to its manifest digest, scans all referrer pages, and checks
+whether every required `--artifact-type` is present. Matching is exact and
+case-sensitive. `referrer check` verifies descriptor presence only; it does not
+cryptographically verify signatures or validate payload contents.
 
-Artifact types use exact, case-sensitive matching. This command checks only
-for matching referrer descriptors; it does not inspect artifact payloads or
-verify signatures.
-
-```console
-dredge referrer check <image> --artifact-type <type> [--artifact-type <type>]... [--output <format>]
+```shell
+dredge referrer check <image> --artifact-type <type> [--artifact-type <type> ...] [--output <summary|json>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--artifact-type` | Required artifact media type. Specify once for each required type |
-| `--output` | Output format: `summary` (default) or `json` |
+| --- | --- |
+| `--artifact-type <type>` | Required artifact media type (repeat for each required type) |
+| `--output <summary\|json>` | Render human-readable status lines (`summary`, default) or JSON (`json`) |
 
-See [Exit codes](../exit-codes.md) for the general exit-code convention.
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | Every required artifact type is present |
+| `1` | Validation, authentication, or registry error |
+| `2` | One or more required artifact types are missing |
 
-The summary reports every requested artifact type and the digest of each
-matching referrer:
+For exit code `2`, publish the missing artifact with your signing or SBOM
+workflow. Its artifact type must exactly match `--artifact-type`, and it must
+refer to the manifest digest resolved from `<image>`. Run
+`dredge referrer list <image>` to check which artifact types are attached.
+`referrer check` reports missing artifacts; it does not create or publish them.
+For exit code `1`, check the registry error and credentials. If the registry
+requires authentication, run `docker login <registry>` or use another method
+in [Authenticate with registries](../authentication.md), then retry.
 
-```console
+Summary output example:
+
+```shell
 dredge referrer check mcr.microsoft.com/dotnet/sdk:10.0.300 \
   --artifact-type application/vnd.cncf.notary.signature \
   --artifact-type application/spdx+json
+```
+
+Output:
+
+```text
 PASS application/vnd.cncf.notary.signature
   sha256:ed1eda051b8d154c19e0499ae5dadf3022e1c07f38fef2b6652beaeac2ce5069
 FAIL application/spdx+json
 ```
 
-JSON output includes the overall result, each artifact type's status, and the
-complete OCI descriptor for every matching referrer:
+JSON output example:
 
-```console
+```shell
 dredge referrer check mcr.microsoft.com/dotnet/sdk:10.0.300 \
   --artifact-type application/vnd.cncf.notary.signature \
   --artifact-type application/spdx+json \
   --output json
+```
+
+Output:
+
+```json
 {
   "succeeded": false,
   "results": [
@@ -120,42 +145,33 @@ dredge referrer check mcr.microsoft.com/dotnet/sdk:10.0.300 \
 }
 ```
 
-| Exit code | Meaning |
-|----------:|---------|
-| `0` | Every required artifact type exists |
-| `1` | A configuration, registry, or execution error occurred |
-| `2` | At least one required artifact type is missing |
-
 ## Inspect
 
-Displays metadata and payload information for an OCI artifact referenced by an
-image.
+Displays manifest metadata and payload descriptors for one referrer artifact
+identified by `<artifact-digest>`.
 
-```console
-dredge referrer inspect <image> <artifact-digest> [--output <format>]
+```shell
+dredge referrer inspect <image> <artifact-digest> [--output <summary|json>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--output` | Output format: `summary` (default) or `json` |
+| --- | --- |
+| `--output <summary\|json>` | Render formatted text (`summary`, default) or full JSON (`json`) |
 
-The summary always includes the artifact type, subject, annotations, config,
-and each payload's zero-based index, digest, media type, and size. SPDX,
-CycloneDX, in-toto, DSSE, and Notary Project signature payloads also include
-format-specific details. Other artifact types retain the generic summary and
-remain retrievable.
+Summary output shows artifact metadata and details parsed from recognized
+payload formats.
 
-Use JSON output for automation or to access the complete artifact manifest:
+Example:
 
-```console
-dredge referrer inspect registry.example/repo:tag sha256:abc123 --output json
+```shell
+dredge referrer inspect \
+  mcr.microsoft.com/windows-cssc/python:3.13-windows-ltsc2019 \
+  sha256:852619682b24fac4bf675a911d0c0d8b1b64e6cd742873137ad6998000f8a847
 ```
 
-For example, inspect a Notary Project signature for the Windows CSSC Python
-image:
+Output:
 
-```console
-dredge referrer inspect mcr.microsoft.com/windows-cssc/python:3.13-windows-ltsc2019 sha256:852619682b24fac4bf675a911d0c0d8b1b64e6cd742873137ad6998000f8a847
+```text
 Image: mcr.microsoft.com/windows-cssc/python:3.13-windows-ltsc2019
 Artifact digest: sha256:852619682b24fac4bf675a911d0c0d8b1b64e6cd742873137ad6998000f8a847
 Artifact type: application/vnd.cncf.notary.signature
@@ -175,21 +191,26 @@ Payloads:
 
 ## Get
 
-Streams an artifact payload without modifying registry content.
+Downloads a payload blob from `<artifact-digest>` to standard output or a file.
 
-```console
+```shell
 dredge referrer get <image> <artifact-digest> [--payload <index-or-digest>] [--output <path>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--payload` | Payload index or digest. Optional for a single-payload artifact and required when multiple payloads exist |
-| `--output` | Write the payload to this file instead of standard output |
+| --- | --- |
+| `--payload <index-or-digest>` | Zero-based payload index or blob digest (optional when the artifact has a single payload; required when multiple payloads exist) |
+| `--output <path>` | Write payload bytes to `<path>` instead of standard output |
 
-Without `--output`, Dredge writes the exact payload bytes to standard output,
-which supports binary data and shell redirection. Use `inspect` to find the
-index or digest for artifacts with multiple payloads.
+Use [`referrer inspect`](#inspect) first when an artifact contains multiple
+payload blobs. Note that `--output` here is a destination file path rather than
+a display format.
 
-```console
-dredge referrer get registry.example/repo:tag sha256:abc123 --payload 0 --output sbom.json
+Example:
+
+```shell
+dredge referrer get registry.example.com/team/app:1.0 \
+  sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+  --payload 0 \
+  --output sbom.spdx.json
 ```

@@ -1,67 +1,79 @@
 # Settings commands
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`open`](#open) | Open the settings file |
-| [`get`](#get) | Get a setting value |
-| [`set`](#set) | Set a setting value |
-| [`clear-cache`](#clear-cache) | Delete cached layer data |
+Inspect and update persistent configuration in [`settings.json`](../settings.md)
+and manage the local layer cache.
+
+| Subcommand | Description |
+| --- | --- |
+| [`open`](#open) | Open `settings.json` in its associated application |
+| [`get`](#get) | Print the current value of one setting |
+| [`set`](#set) | Update the value of one setting |
+| [`clear-cache`](#clear-cache) | Delete cached layer data and staged comparison directories |
 
 ## Open
 
-Opens the Dredge [settings file](../settings.md) in the default associated program. If no program is associated, outputs the file path.
+Opens [`settings.json`](../settings.md) in the program associated with JSON
+files on your operating system. If Dredge cannot start that program, it prints
+the path to `settings.json`.
 
-```console
+```shell
 dredge settings open
 ```
 
 ## Get
 
-Gets the value of a setting. Setting names use dot notation for hierarchical JSON paths.
+Prints the value of `<setting>` using case-sensitive dot notation. See
+[Available settings](../settings.md#available-settings) for all supported keys.
 
-```console
+```shell
 dredge settings get <setting>
 ```
 
 Example:
 
-```console
-dredge settings get fileCompareTool.exePath
+```shell
+dredge settings get operations.timeout
+```
+
+Output:
+
+```text
+00:30:00
 ```
 
 ## Set
 
-Sets the value of a setting. Setting names use dot notation for hierarchical JSON paths.
+Writes `<value>` to `<setting>` in `settings.json` using case-sensitive dot
+notation. Pass `""` to clear a string setting.
 
-```console
+```shell
 dredge settings set <setting> <value>
 ```
 
 Example:
 
-```console
+```shell
 dredge settings set platform.os linux
 ```
 
 ## Clear cache
 
 Deletes compressed layer blobs, filesystem indexes, and merged views from the
-configured [persistent layer cache](../settings.md#configure-the-layer-cache).
-It also removes the legacy extracted-layer cache and the retained inputs from
-[`image compare files`](images.md#compare-files) under Dredge's temporary
-directory. Settings and unrelated files remain unchanged.
+configured [persistent layer cache](../settings.md#configure-the-layer-cache),
+along with legacy extracted-layer cache data and staged inputs created by
+[`image compare files`](images.md#compare-files). `settings.json` and unrelated
+files are left untouched.
 
-Before running this command, close all external comparison tools. Wait for any
-comparisons still preparing their inputs to finish. Dredge keeps comparison
-inputs until explicit cleanup, even after the GUI launcher exits.
+Close any open external diff viewers and let active Dredge commands finish
+before running `clear-cache`:
 
-```console
+```shell
 dredge settings clear-cache
 ```
 
-The command reports the bytes deleted. Active blobs and staging files are
-skipped with a diagnostic; run the command again after other Dredge operations
-finish to remove them. Coordination files and the cache directory remain.
-
-Dredge versions before 7.0 do not participate in the new cache coordination.
-Do not clear their temporary output while they are running.
+`clear-cache` prints the total bytes removed. Blobs or staging files currently
+locked by another running Dredge process are skipped with a diagnostic on
+`stderr` (re-run `clear-cache` once that process exits). Small lock coordination
+files and the root cache directory remain in place. Do not run `clear-cache`
+while Dredge versions earlier than 7.0 are running, as pre-7.0 builds do not
+use the same cache lock files.

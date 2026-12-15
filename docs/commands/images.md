@@ -1,99 +1,96 @@
 # Image commands
 
-All image commands support [platform resolution](../platform-resolution.md) via `--os`, `--arch`, and `--os-version` options.
+Inspect, explore, extract, and compare container images from registries or
+Docker Engine.
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`inspect`](#inspect) | Inspect an image configuration |
-| [`os`](#os) | Show OS information |
-| [`explore`](#explore) | Interactively explore image layers, files, and insights |
-| [`ls`](#ls) | List image filesystem entries and layer provenance |
-| [`cat`](#cat) | Write an image file to standard output |
-| [`extract`](#extract) | Extract an image file or directory |
-| [`compare semantic`](#compare-semantic) | Compare effective filesystem, scoped packages, configuration, layers, and sizes without a UI |
-| [`compare report`](#compare-report) | Render a Markdown report from semantic comparison JSON |
-| [`compare metadata`](#compare-metadata) | Compare image configuration and platform metadata |
-| [`compare layers`](#compare-layers) | Compare the layers of two images |
-| [`compare files`](#compare-files) | Compare the file contents of two images |
-| [`save-layers`](#save-layers) | Save image layers to disk |
-| [`dockerfile`](#dockerfile) | Generate a Dockerfile from an image |
+| Subcommand | Description |
+| --- | --- |
+| [`inspect`](#inspect) | Print the image configuration JSON |
+| [`os`](#os) | Print operating system metadata |
+| [`explore`](#explore) | Open the interactive explorer or generate an HTML report |
+| [`ls`](#ls) | List effective filesystem entries and layer provenance |
+| [`cat`](#cat) | Stream an image file to standard output |
+| [`extract`](#extract) | Extract a file or directory subtree to disk |
+| [`compare semantic`](#compare-semantic) | Compare filesystem, packages, config, layers, and sizes |
+| [`compare report`](#compare-report) | Render Markdown tables from semantic comparison JSON |
+| [`compare metadata`](#compare-metadata) | Compare manifest descriptors, platforms, and image config |
+| [`compare layers`](#compare-layers) | Compare ordered layer digests and history |
+| [`compare files`](#compare-files) | Diff extracted image filesystems in an external tool |
+| [`save-layers`](#save-layers) | Export squashed or per-layer filesystems to disk |
+| [`dockerfile`](#dockerfile) | Reconstruct a Dockerfile from image metadata and history |
 
-## Image sources
+## Shared options and image sources
 
-Image commands accept an explicit source prefix:
+Every `dredge image` subcommand **except [`compare report`](#compare-report)**
+accepts these shared options:
 
-| Reference | Source |
-|---|---|
-| `alpine:latest` | Container registry, implicitly selected |
-| `registry://alpine:latest` | Container registry, explicitly selected |
-| `docker://myimage:dev` | Image contained in Docker Engine |
+| Option | Description |
+| --- | --- |
+| `--os <os>` | Target OS for [platform resolution](../platform-resolution.md) (for example, `linux` or `windows`) |
+| `--arch <arch>` | Target CPU architecture (for example, `amd64` or `arm64`) |
+| `--os-version <version>` | Target OS version (pass `--os-version=""` to ignore a saved setting) |
+| `--docker-context <name>` | Docker CLI context for `docker://` operands (mutually exclusive with `--docker-host`) |
+| `--docker-host <endpoint>` | Docker Engine endpoint URI for `docker://` operands (mutually exclusive with `--docker-context`) |
 
-`docker://` does not pull missing images. A registry and a daemon can contain
-different images with the same tag; Dredge never switches between them
-automatically.
+### Image sources
+
+Image arguments accept unprefixed registry references (`alpine:latest`),
+explicit `registry://<image>` references, or `docker://<image>` /
+`docker://sha256:<id>` references for Docker Engine images. `docker://` never
+pulls missing images or falls back to a registry. See
+[Command and platform support](../image-sources.md#command-and-platform-support)
+for per-command availability by image source and OS.
 
 ### Docker connections
 
-Docker Engine acquisition uses the .NET client directly; it does not require
-an installed Docker CLI. Select a connection with `--docker-context <name>` or
-`--docker-host <endpoint>`. These options are mutually exclusive and apply to
-all daemon operands in one command.
+Dredge connects to Docker Engine over `unix://`, `npipe://` (Windows), `http://`,
+or `tcp://` without requiring the `docker` CLI. SSH (`ssh://`), HTTPS
+(`https://`), and Docker TLS settings are rejected without fallback. See
+[Image sources and Docker Engine](../image-sources.md#docker-connections) for
+connection precedence and capability matrices.
 
-Dredge selects the connection in this order:
+### Windows filesystem support
 
-1. An explicit `--docker-context` or `--docker-host` option.
-2. The `DOCKER_CONTEXT` environment variable.
-3. The `DOCKER_HOST` environment variable.
-4. The saved `currentContext` in Docker's `config.json`.
-5. The platform default: `unix:///var/run/docker.sock` on Linux and macOS, or
-   `npipe://./pipe/docker_engine` on Windows.
+Windows paths are case-insensitive (`C:\Windows\System32`, `Windows\System32`,
+or `/Windows/System32`). Dredge inspects gzip-compressed tar layers as a
+content-only filesystem view without evaluating registry hives, VM state, or
+Windows ACLs. See
+[Windows filesystem support](../image-sources.md#windows-filesystem-support)
+for full details.
 
-Set `DOCKER_CONFIG` to use a different Docker configuration directory; otherwise,
-Dredge reads `.docker` under your home directory. Explicit options bypass
-ambient context and host selection. The `default` context selects the platform
-default endpoint.
+### Shared layer cache
 
-Supported endpoints use an absolute Unix socket path, a Windows named pipe,
-or HTTP (`http://` or `tcp://`). Use a local socket or named pipe, or a separately
-secured local HTTP tunnel. SSH contexts and HTTPS/certificate/TLS configuration
-are not supported. Dredge rejects `https://` endpoints, contexts with TLS
-material or `SkipTLSVerify=true`, and any nonempty `DOCKER_TLS_VERIFY`, `DOCKER_TLS`,
-or `DOCKER_CERT_PATH` value, even when an explicit connection option is supplied.
-It does not disable TLS, downgrade connections, or try another endpoint.
-
-### Command and platform support
-
-| Commands | Registry | Linux daemon | Windows daemon |
-|---|---|---|---|
-| `inspect`, `dockerfile` | Supported | Supported | Supported |
-| `os` | Linux and Windows | Supported | Metadata identification; errors if the OS cannot be identified |
-| `compare semantic` | Supported | Supported, including mixed sources; original compressed sizes/download estimates unavailable | Supported filesystem subset; package inventory unavailable |
-| `compare metadata`, `compare layers` | Supported | Supported, including mixed sources | Supported without filesystem analysis |
-| `explore`, `ls`, `cat`, `extract` | Supported for Linux and Windows | Supported for Linux images | Supported with Windows filesystem limitations below |
-| `compare files` | Supported | Supported | Not supported |
-| `save-layers` | Supported | Supported | Not supported |
+`explore`, `ls`, `cat`, `extract`, `save-layers`, `compare semantic`,
+`compare files`, and Linux `os` share a persistent layer cache. See
+[Configure the layer cache](../settings.md#configure-the-layer-cache).
 
 ## Inspect
 
-Returns the image configuration of the specified image.
+Prints the OCI or Docker image configuration JSON for the resolved image.
 
-```console
-dredge image inspect <image> [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image inspect <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
 Example:
 
-```console
+```shell
 dredge image inspect amd64/ubuntu:22.04
+```
+
+Output (abbreviated):
+
+```json
 {
   "architecture": "amd64",
   "config": {
-    "Hostname": "",
-    "Domainname": "",
-    "User": "",
-    "AttachStdin": false,
-    "AttachStdout": false,
---- <cut> ---
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "Cmd": [
+      "/bin/bash"
+    ]
+  },
   "os": "linux",
   "rootfs": {
     "type": "layers",
@@ -106,24 +103,30 @@ dredge image inspect amd64/ubuntu:22.04
 
 ## OS
 
-Returns information about the OS of the specified image. Supports both Linux and Windows images.
+Prints OS release metadata as JSON for Linux and Windows images, or exits with
+`1` if OS metadata cannot be determined.
 
-For Linux images, Dredge reads `etc/os-release` from the final image filesystem.
-If that file is missing or empty, it tries `usr/lib/os-release`.
-The command fails if it cannot determine the OS information.
+- **Linux images:** Reads `etc/os-release` from the effective filesystem,
+  falling back to `usr/lib/os-release` if missing or empty.
+- **Windows images:** Matches base layers or manifest diff IDs against official
+  Windows repositories on `mcr.microsoft.com` (`Nano Server`, `Server Core`,
+  `Server`, or `Windows`). If the image config omits `os.version`, Dredge uses
+  the selected manifest-list descriptor's `os.version`. Output keys keep Pascal
+  casing (`Type` and `Version`).
 
-For Windows images, if the image configuration omits `os.version`, Dredge uses
-the value from the selected manifest-list descriptor. `image dockerfile` uses
-the same fallback to identify Windows base images.
-
-```console
-dredge image os <image> [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image os <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-### Linux example
+Linux example:
 
-```console
+```shell
 dredge image os amd64/ubuntu:22.04
+```
+
+Output:
+
+```json
 {
   "PRETTY_NAME": "Ubuntu 22.04.1 LTS",
   "NAME": "Ubuntu",
@@ -141,10 +144,15 @@ dredge image os amd64/ubuntu:22.04
 }
 ```
 
-### Windows example
+Windows example:
 
-```console
+```shell
 dredge image os mcr.microsoft.com/windows/nanoserver:ltsc2022-amd64
+```
+
+Output:
+
+```json
 {
   "Type": "Nano Server",
   "Version": "10.0.20348.1249"
@@ -153,164 +161,75 @@ dredge image os mcr.microsoft.com/windows/nanoserver:ltsc2022-amd64
 
 ## Explore
 
-Opens a full-screen, interactive explorer for an image. You can browse
-its layers, see which files each layer adds, changes, or deletes, find wasted
-space, and compare it with another version of the image.
+Opens the full-screen terminal explorer (`--output tui`) or writes a
+self-contained interactive HTML report to standard output (`--output html`).
 
-```console
-dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--output <tui|html>] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>]
+For interactive exploration, package inspection, wasted-space insights, and
+in-app comparisons, see
+[Explore images and generate HTML reports](../image-explorer.md).
+
+```shell
+dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--output <tui|html>] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-- `--layer <n>` starts with layer `n` selected.
-- `--compare <image-or-tag>` starts by comparing the image with another one.
-  A bare tag, such as `--compare 2.0`, refers to the same repository.
-- `--base-image <image>` marks which layers come from a base image. Repeat it
-  to indicate several images comprising an image hierarchy.
-  If you leave it out, the explorer uses the base image recorded in the
-  image's annotations, when there is one.
-- `--no-mouse` turns off mouse support in the terminal explorer so you can
-  select text normally.
-- `--output html` writes a self-contained, interactive report to standard output.
-  The default, `tui`, opens the terminal explorer. See [HTML reports](#html-reports).
+| Option | Description |
+| --- | --- |
+| `--layer <n>` | Select zero-based layer `<n>` on startup |
+| `--compare <image-or-tag>` | Open in comparison mode against another image or a bare tag in the same repository |
+| `--base-image <image>` | Mark layers belonging to an ancestor image (repeatable; defaults to image annotations when present) |
+| `--output <tui\|html>` | Launch the terminal UI (`tui`, default) or write a standalone HTML report to `stdout` (`html`) |
+| `--no-mouse` | Disable mouse capture in the terminal UI so the terminal handles text selection |
 
 ### HTML reports
 
-HTML reports provide essentially the same interface as the
-[`image explore`](#explore) terminal explorer.
+Write a standalone HTML report for a single image or a tag comparison:
 
-```console
-dredge image explore my-image:dev --output html > report.html
-dredge image explore my-image:base --compare my-image:dev --output html > comparison.html
+```shell
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --output html > report.html
 ```
 
-### Browsing layers and files
-
-The terminal explorer opens with a list of layers on one side and the files they
-change on the other. Select a layer to see its files, press `Tab` to move
-between the two panes, and press `a` to see the whole filesystem instead of
-just that layer's changes. Press `Enter` to preview a file, `o` to open it in
-your text viewer, and `Esc` to go back.
-
-### Searching and finding wasted space
-
-Press `/` to search for a path across every layer. Press `i` to see an
-efficiency score along with the files that waste space, such as files that
-are overwritten or deleted by a later layer. Selecting a result takes you to
-its files, and `Esc` brings you back to the list.
-
-### Packages
-
-Press `p` to see the packages installed as of the selected layer, including
-those inherited from earlier layers. Dredge recognizes npm, dpkg, apk, pip,
-and NuGet packages. Type `/` to filter the list, or press `Enter` to see a
-package's details.
-
-Package inventory and package comparison are unavailable for Windows images,
-whether the image comes from a registry or Docker Engine.
-
-### Comparing images
-
-Press `c`, enter a tag or image reference, and choose whether to compare
-**Files** or **Packages**. The image you opened is the baseline, and `s`
-swaps the two sides. Press `Enter` on a changed file to see a diff, or on a
-changed package to see which of its files changed.
-
-In a file diff, `Alt+V` switches between inline and side-by-side views.
-
-When comparing Windows registry images, Dredge first looks for the baseline's
-exact platform in the target image. If that Windows version is unavailable,
-it selects the only compatible version or asks you to choose if several match.
-The explorer keeps the selected target for later comparisons in the session.
-Initial image selection, base-image verification, and comparisons involving
-Docker daemon images still require matching OS versions.
-
-### File history
-
-While previewing a file, press `Alt+H` to see every layer that touched it.
-Select a version to preview it, or press `Alt+D` to compare it with the
-version before.
-
-Windows historical previews show Windows attributes instead of Unix
-permissions and ownership. Historical and cross-image diffs report attribute and raw-metadata
-fingerprint changes even when file contents are identical; they do not
-interpret ACL changes. "No text differences" means the decoded text matches,
-not necessarily the file bytes: encoding signatures and line endings can differ.
-
-### Extracting and copying
-
-Press `x` to extract the selected file or directory to your machine. Press
-`Ctrl+C` to copy the equivalent `dredge image` command so you can run it
-later or share it. On Linux, macOS, and over SSH, copying depends on your
-terminal supporting OSC 52 clipboard access.
-
-Windows extraction is a content-only export with the limitations described
-under [Windows filesystem support](#windows-filesystem-support).
-
-### Keys and mouse
-
-Press `?` at any time to see the available keys.
-
-| Key | Action |
-|-----|--------|
-| `↑` `↓` `PgUp` `PgDn` `Home` `End` | Move |
-| `Tab` | Switch pane |
-| `[` `]` | Previous or next layer, or next difference when comparing |
-| `←` `→` | Collapse or expand a directory |
-| `Enter` | Open the selected item |
-| `Esc` | Go back |
-| `a` | Show the whole filesystem |
-| `+` `~` `=` `-` | Show or hide added, modified, unchanged, or deleted files |
-| `/` | Search or filter |
-| `i` | Efficiency insights |
-| `p` | Packages |
-| `c` | Compare with another image |
-| `s` | Swap compared images |
-| `Alt+V` | Switch diff layout |
-| `Alt+H` | File history |
-| `x` | Extract |
-| `Ctrl+C` | Copy the `dredge` command |
-| `o` | Open in text viewer |
-| `q` | Quit |
-
-You can also use the mouse: click to select, double-click to open, and scroll
-with the wheel.
-
-The theme, mouse support, and text viewer can be changed in the
-[`explore` settings](../settings.md).
+```shell
+dredge image explore myrepo/app:base --compare dev --os linux --arch amd64 --output html > comparison.html
+```
 
 ## Ls
 
-Lists the effective filesystem entries in an image without extracting the
-complete image.
+Lists entries in an image's effective filesystem without extracting the full
+image to disk.
 
-```console
-dredge image ls <image> [path] [-l|--long] [--provenance] [--recursive] [--show-deleted] [--layer <index>] [--output <text|json>] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image ls <image> [path] [-l|--long] [--provenance] [--recursive] [--show-deleted] [--layer <index>] [--output <text|json>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-The command lists direct children of the image root or selected directory by
-default. Use `--recursive` to list all descendants. If `path` identifies a
-file or link, the command lists only that entry. Paths may start with `/`.
+| Option | Description |
+| --- | --- |
+| `-l`, `--long` | Show type/mode, UID, GID, byte size, UTC timestamp (`Z`), and symlink target |
+| `--provenance` | Show zero-based layer index and short digest for introduced (`i`), modified (`m`), and deleted (`d`) state |
+| `--recursive` | Recursively list all descendants under `path` (or `/`) |
+| `--show-deleted` | Include entries removed by ordinary or opaque OCI whiteouts |
+| `--layer <index>` | Inspect filesystem state after applying layer `<index>` and all earlier layers (indexes start at `0`) |
+| `--output <text\|json>` | Render human-readable text (`text`, default) or camelCase JSON (`json`) |
 
-Text output uses terminal-width name columns relative to the listed directory
-by default, similar to `ls`. Redirected output uses one name per line without
-terminal padding. Use `-l` or `--long` to show file type and mode, UID, GID,
-size, UTC modification time (marked with `Z`), and symbolic-link target. Use
-`--provenance` independently or with `--long` to show the layer index and an
-abbreviated digest for the layer that introduced, modified, or deleted each
-path. Text output labels these values `i`, `m`, and `d`, respectively.
+By default, `image ls` lists direct children of `/` or `path` (leading `/` is
+optional). If `path` names a file or link, only that entry is listed. Terminal
+`text` output arranges names in columns; redirected output writes one entry per
+line.
 
-For Windows entries, long output shows `win:` followed by hexadecimal Windows
-file attributes and `?` for unavailable UID/GID values. It does not interpret
-the tar mode as Windows permissions. JSON adds a `windows` object containing
-available attributes, mountpoint/security-descriptor indicators, a raw-metadata
-fingerprint, and any entry-specific limitation. Legacy `mode`, `userId`, and
-`groupId` JSON fields describe the archive, not Windows security.
+For Windows images, `--long` prints `win:` with hexadecimal Windows file
+attributes and `?` for UID/GID. `--output json` adds a `windows` metadata
+object; top-level `mode`, `userId`, and `groupId` reflect archive headers
+rather than Windows ACLs. Text detail flags (`-l`, `--provenance`) do not change
+`--output json`.
 
-For example, list the periodic task directories in Alpine. Piping the output
-shows the redirected, one-name-per-line format:
+List directory entries one per line when redirected:
 
-```console
-$ dredge image ls alpine:3.22.1 /etc/periodic | cat
+```shell
+dredge image ls alpine:3.22.1 /etc/periodic | cat
+```
+
+Output:
+
+```text
 15min
 daily
 hourly
@@ -318,28 +237,27 @@ monthly
 weekly
 ```
 
-This multi-layer .NET image shows that `/etc/apk/world` was introduced by
-layer 0 and modified by layer 1:
+Show long metadata and layer provenance for a single file:
 
-```console
-$ dredge image ls mcr.microsoft.com/dotnet/runtime-deps:10.0.8-alpine3.23-amd64 /etc/apk/world -l --provenance
+```shell
+dredge image ls mcr.microsoft.com/dotnet/runtime-deps:10.0.8-alpine3.23-amd64 /etc/apk/world -l --provenance
+```
+
+Output:
+
+```text
 -rw-r--r-- 0 0 127 2026-05-12 05:31Z etc/apk/world  i=0:6a0ac1617861 m=1:243c8d038cfe
 ```
 
-Ordinary and opaque OCI whiteouts remove entries from the effective
-filesystem. Removed entries are hidden by default. Use `--show-deleted` to
-include them; combine it with `--provenance` to show the layer that removed
-them.
+Emit JSON metadata:
 
-Use `--layer <index>` to list the filesystem state after applying layers
-through that zero-based index. Without this option, the command lists the final
-image state. The index must refer to a layer in the image.
+```shell
+dredge image ls alpine:3.22.1 /etc/alpine-release --output json
+```
 
-Use `--output json` for camel-cased
-machine-readable output; text detail options do not alter JSON:
+Output:
 
-```console
-$ dredge image ls alpine:3.22.1 /etc/alpine-release --output json
+```json
 [
   {
     "path": "etc/alpine-release",
@@ -359,262 +277,204 @@ $ dredge image ls alpine:3.22.1 /etc/alpine-release --output json
 
 ## Cat
 
-Writes the effective contents of one image file to standard output.
-Standard output contains only file bytes, so the command is safe to use in a
-pipeline or redirect to a binary file.
+Writes the raw bytes of one effective image file to standard output, suitable
+for shell pipelines or binary redirection.
 
-```console
-dredge image cat <image> <path> [--layer <index>] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image cat <image> <path> [--layer <index>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-Use `--layer <index>` to read the file contents from the filesystem state after
-applying layers through that zero-based index. Without this option, the command
-reads from the final image state. The index must refer to a layer in the image.
+| Option | Description |
+| --- | --- |
+| `--layer <index>` | Read the file from filesystem state after applying layer `<index>` and all earlier layers (indexes start at `0`) |
 
-The command follows symbolic links with Linux path semantics and follows hard
-links to their image-layer content. Link resolution cannot escape the image
-root and fails for dangling links or link loops. The command rejects
-directories, deleted paths, and unsupported file types.
+`image cat` resolves symbolic and hard links within the image root and fails on
+directories, deleted paths, dangling links, link loops, or unsupported entry
+types.
 
-Windows images use Windows path and link semantics instead; see
-[Windows filesystem support](#windows-filesystem-support).
+Example:
 
-For example:
+```shell
+dredge image cat alpine:3.22.1 /etc/alpine-release
+```
 
-```console
-$ dredge image cat alpine:3.22.1 /etc/alpine-release
+Output:
+
+```text
 3.22.1
 ```
 
 ## Extract
 
-Extracts one effective file or a directory subtree from an image. For a
-directory, Dredge reads the effective entries from all layers but writes only
-the selected subtree.
-
-```console
-dredge image extract <image> <path> <output-path> [--os <os>] [--arch <arch>] [--os-version <version>]
-```
-
-`output-path` must not exist. Dredge validates archive paths and destination
-containment before writing. Destination name collisions are rejected without
-overwriting existing entries. Use `/` as `path` to extract the complete
-effective image filesystem.
-
-For example:
-
-```console
-$ dredge image extract alpine:3.22.1 /etc/alpine-release alpine-release
-$ cat alpine-release
-3.22.1
-```
-
-For Linux images, Dredge preserves modification times and, on Unix hosts, available file modes.
-It reports UID and GID through `image ls` but does not apply image
-ownership to the host. Extraction preserves safe hard and symbolic links when
-possible. Symbolic links retain their original targets, including dangling
-targets and targets outside the selected subtree. Hard links whose targets are
-also selected remain hard links; otherwise, Dredge materializes their effective
-content. Archive entries and extraction destinations cannot escape their
-respective roots.
-
-The `explore`, `ls`, `cat`, and `extract` commands support gzip-compressed and
-uncompressed tar layers for Linux, from both registries and Docker Engine.
-Windows layer representations and limitations are described below.
-
-### Windows filesystem support
-
-Paths are case-insensitive. You can use `C:\Windows\System32`,
-`Windows\System32`, or `/Windows/System32`; listings show paths relative to
-the image root.
-
-Keep these limitations in mind:
-
-- Supported images use gzip-compressed tar layers. Unsupported formats report
-  an error.
-- This is a filesystem view, not a complete Windows installation inventory.
-  Registry hives, VM data, installed software, and full Windows security
-  metadata are not inspected. Reported sizes cover supported file contents,
-  not total disk usage.
-- Extraction is content-only: it exports supported files and directories,
-  preserves available modification times, and copies hard-linked file contents.
-  It does not restore permissions, alternate data streams, or Windows links.
-  Subtrees containing unsupported entries or symbolic links/junctions are
-  rejected before output is created. Choose an output path that does not exist.
-
-### Shared layer cache
-
-`explore`, `ls`, `cat`, `extract`, `save-layers`, `compare semantic`,
-`compare files`, and Linux `os` share a
-persistent cache to reduce repeated layer downloads. Registry access is still
-required for registry sources, even when image layers are cached. Daemon-only
-commands require the selected Docker engine instead.
-
-See [Configure the layer cache](../settings.md#configure-the-layer-cache) for
-cache locations, storage limits, and cleanup.
-
-## Compare semantic
-
-Compare two images without opening the interactive explorer:
+Extracts a single effective file or directory subtree from an image to a new
+host path. Pass `/` as `<path>` to extract the entire effective filesystem.
 
 ```shell
-dredge image compare semantic <base> <target> [--output text|json]
-  [--scope files|packages|config|layers|sizes ...]
-  [--ignore-path <glob> ...] [--include-timestamps] [--limit <n>] [--no-color]
-  [--os <os>] [--arch <arch>] [--os-version <version>]
-  [--docker-context <context> | --docker-host <endpoint>]
+dredge image extract <image> <path> <output-path> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-By default, Dredge compares all five scopes. Repeat `--scope` to select only the
-sections you need:
+`<output-path>` must not exist. Dredge validates archive paths and destination
+containment before writing and rejects name collisions without overwriting
+files:
 
-```shell
-dredge image compare semantic app:previous app:current --scope files --scope packages
-```
-
-The scopes compare:
-
-- `files`: effective filesystem contents and metadata.
-- `packages`: versions found in supported package databases.
-- `config`: image configuration.
-- `layers`: layer history and distribution metadata.
-- `sizes`: image and filesystem payload sizes.
-
-Filesystem and package comparisons support Linux and Windows images. Other
-operating systems are not interpreted using Linux filesystem rules. Package
-results only cover metadata Dredge can discover in npm, dpkg, apk, pip, and
-NuGet formats.
-
-Use `--ignore-path` to exclude matching filesystem paths. It does not filter
-other scopes. Globs use `/`; `*` and `?` match within a path segment, while
-`**` can match across segments. Use `--include-timestamps` to compare file
-timestamps.
-
-```shell
-dredge image compare semantic app:previous app:current --scope files --ignore-path 'var/log/**'
-```
-
-Use `--output json` for a complete machine-readable report. Text output limits
-details to 100 rows by default; change this with `--limit`. JSON follows the
-[`image-compare-v1.schema.json`](../schemas/image-compare-v1.schema.json)
-schema and is not limited by `--limit`. Review JSON output before sharing it,
-because image configuration may contain sensitive values.
-
-## Compare report
-
-Render Markdown tables from a saved `image compare semantic --output json`
-result. This command reads the JSON without contacting either image source.
-
-```shell
-dredge image compare report comparison.json > report.md
-```
-
-| Option | Behavior |
-|---|---|
-| `--limit <n>` | Show up to `n` change rows across all sections. Defaults to `50`; `0` omits change details and `-1` includes every change row. |
-| `--incomplete fail\|warn` | Return exit code `1` for incomplete analysis with `fail` (default), or `0` with `warn`. Both render the incomplete report. |
-
-Pass `-` instead of a filename to read standard input. Complete comparisons
-return `0`, whether equal or different. Input and rendering errors return `1`
-regardless of `--incomplete`.
-
-The report summarizes image identities, platforms, sizes, and detected changes
-in tables.
-
-## Compare metadata
-
-Compares image configuration, manifest descriptors, and platform metadata
-without downloading registry image layers.
-
-When either image comes from Docker Engine, Dredge compares configuration
-metadata only for both images. Original registry manifests, annotations, and
-platform inventories are unavailable for daemon images. Acquiring a daemon
-image transfers an image export from the engine, including its layers.
-
-```console
-dredge image compare metadata <base> <target> [--output <format>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>]
-```
-
-| Option | Description |
-|--------|-------------|
-| `--output` | Output format: `side-by-side` (default), `inline`, or `json` |
-| `--no-color` | Disable color output and use text-based diff indicators instead |
-
-For two registry images, the comparison includes:
-
-- Available platforms and their descriptors
-- Manifest media types, annotations, config descriptors, and layer descriptors
-- Image creation, author, operating system, architecture, and root filesystem metadata
-- Entrypoint, command, environment variables, labels, exposed ports, volumes, user, and working directory
-- Image history, including creation time, command, author, comment, and empty-layer status
-
-When both sources are registries, Dredge also compares the complete platform
-index for a multi-platform reference. The platform options select the
-per-platform manifests and image configurations for the deeper comparison.
-Dredge uses the configured
-[platform resolution](../platform-resolution.md) defaults when platform options
-are omitted.
+- **Linux images:** Preserves modification timestamps and, on Unix hosts, file
+  permission modes (UID/GID ownership is not applied). Symbolic links keep
+  their target strings; hard links stay linked when their target is within the
+  extracted subtree, and are copied as regular files otherwise.
+- **Windows images:** Exports regular files and directories only; subtrees
+  containing reparse points or unsupported entries are rejected before creating
+  `<output-path>`. See
+  [Windows filesystem support](../image-sources.md#windows-filesystem-support).
 
 Example:
 
-```console
-dredge image compare metadata --output inline mcr.microsoft.com/dotnet/runtime:9.0.0 mcr.microsoft.com/dotnet/runtime:10.0.0 --os linux --arch amd64
+```shell
+dredge image extract alpine:3.22.1 /etc/alpine-release ./alpine-release
 ```
+
+## Compare semantic
+
+Compares two images across effective filesystem entries, installed packages,
+image configuration, layers, and sizes without launching a UI. For workflow
+guidance, see [Compare container images](../comparing-images.md).
+
+```shell
+dredge image compare semantic <base> <target> [--output <text|json>] [--scope <files|packages|config|layers|sizes> ...] [--ignore-path <glob> ...] [--include-timestamps] [--limit <n>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+```
+
+| Option | Description |
+| --- | --- |
+| `--output <text\|json>` | Render human-readable text (`text`, default) or versioned JSON (`json`) |
+| `--scope <name>` | Restrict comparison to `files`, `packages`, `config`, `layers`, or `sizes` (repeatable; default compares all five) |
+| `--ignore-path <glob>` | Exclude matching image-relative `/` globs from `files` comparison (`*` and `?` match within a segment; `**` crosses segments; repeatable) |
+| `--include-timestamps` | Treat file modification timestamp changes as differences |
+| `--limit <n>` | Maximum detail rows in `text` output (default `100`; must be `>= 0`; does not truncate `json`) |
+| `--no-color` | Disable ANSI color output |
+
+Package comparison covers `apk`, `dpkg`, `npm`, `NuGet`, and `pip` metadata on
+Linux images (package inventory is unavailable on Windows). JSON output conforms
+to [`image-compare-v1.schema.json`](../schemas/image-compare-v1.schema.json);
+review it before sharing because image configuration can include sensitive
+environment or build values.
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | All requested scopes have complete coverage and no differences |
+| `1` | Command failed, or at least one requested scope has incomplete coverage (takes precedence over `2`) |
+| `2` | All requested scopes have complete coverage and at least one difference was found |
+
+Example:
+
+```shell
+dredge image compare semantic app:previous app:current \
+  --os linux --arch amd64 \
+  --scope files --scope packages \
+  --ignore-path 'var/log/**'
+```
+
+## Compare report
+
+Renders Markdown summary and detail tables from saved
+`image compare semantic --output json` output without contacting registries or
+Docker Engine. This command does not accept platform or Docker connection flags.
+
+```shell
+dredge image compare report <input> [--limit <n>] [--incomplete <fail|warn>]
+```
+
+| Argument / option | Description |
+| --- | --- |
+| `<input>` | Path to a semantic comparison JSON file, or `-` to read standard input |
+| `--limit <n>` | Maximum change detail rows across sections (`50` default; `0` omits detail rows; `-1` includes all rows) |
+| `--incomplete <fail\|warn>` | Exit code policy when the input JSON reports incomplete coverage: `fail` (`1`, default) or `warn` (`0`) |
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | Markdown report rendered with complete coverage (whether equal or different), or incomplete coverage with `--incomplete warn` |
+| `1` | Invalid JSON/schema input, I/O error, or incomplete coverage with `--incomplete fail` |
+
+Example:
+
+```shell
+dredge image compare report comparison.json --limit 100 > report.md
+```
+
+## Compare metadata
+
+Compares platform indexes, manifest descriptors, image configurations, and
+layer history. When both images are registry references, Dredge does not
+download image layers.
+
+```shell
+dredge image compare metadata <base> <target> [--output <side-by-side|inline|json>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+```
+
+| Option | Description |
+| --- | --- |
+| `--output <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
+| `--no-color` | Disable color output and use text diff markers |
+
+For two registry images, Dredge compares the full multi-platform index (when
+present) plus the resolved platform's manifest descriptors, annotations, image
+config, rootfs diff IDs, and history. When either side uses
+`docker://`, Dredge exports the daemon image and compares image configuration
+and history only.
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | Comparison completed (whether metadata is equal or different) |
+| `1` | Execution or resolution error |
+
+Example:
+
+```shell
+dredge image compare metadata --output inline \
+  mcr.microsoft.com/dotnet/runtime:9.0.0 \
+  mcr.microsoft.com/dotnet/runtime:10.0.0 \
+  --os linux --arch amd64
+```
+
+Example excerpt:
 
 ```diff
 - Config.environment["DOTNET_VERSION"] = "9.0.0"
 + Config.environment["DOTNET_VERSION"] = "10.0.0"
 ```
 
-The command returns the following exit codes:
-
-| Exit code | Meaning |
-|----------:|---------|
-| `0` | The comparison completed, whether the metadata is equal or different |
-| `1` | The command failed before completing the comparison |
-
 ## Compare layers
 
-Compares the layers of two images.
-Images without optional configuration history still compare every manifest
-layer. `--history` adds instructions when available; missing history does not
-make different layers equal.
+Compares the ordered layers of two images.
 
-```console
-dredge image compare layers <base> <target> [--output <format>] [--history] [--compressed-size] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image compare layers <base> <target> [--output <side-by-side|inline|json>] [--history] [--compressed-size] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--output` | Output format: `side-by-side` (default), `inline`, or `json` |
-| `--history` | Include the layer history (Dockerfile instructions) |
-| `--compressed-size` | Show compressed layer sizes |
-| `--no-color` | Disable color output and use text-based diff indicators instead |
+| --- | --- |
+| `--output <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
+| `--history` | Include Dockerfile layer history entries alongside digests |
+| `--compressed-size` | Include compressed layer sizes (`null` in JSON for `docker://` layers) |
+| `--no-color` | Disable color output and use text diff markers |
 
-For two registry images, layer identities are registry blob digests. When either
-image comes from Docker Engine, Dredge compares uncompressed content digests
-(diff IDs) for both images instead. Layers with identical uncompressed content
-can therefore compare equal even when their registry blob digests differ.
-Dredge reports this identity choice on standard error.
-
-Original compressed sizes are unavailable for daemon layers. With
-`--compressed-size`, JSON output uses `null` for those layers; registry layers
-still report their stored sizes.
-
-The command returns the following exit codes:
+For two registry images, Dredge compares compressed layer blob digests. When
+either side uses `docker://`, Dredge compares uncompressed content diff IDs for
+both images and notes this on `stderr`.
 
 | Exit code | Meaning |
-|----------:|---------|
-| `0` | The images have equal layers |
-| `1` | The command failed before completing the comparison |
-| `2` | The comparison completed and found layer differences |
+| ---: | --- |
+| `0` | Images have identical layers |
+| `1` | Execution or resolution error |
+| `2` | Layer differences were found |
 
-See [Exit codes](../exit-codes.md) for the general exit-code convention.
+Inline example:
 
-### Inline output example
+```shell
+dredge image compare layers --output inline amd64/node:19.1-alpine amd64/node:19.2-alpine
+```
+
+Output:
 
 ```diff
-dredge image compare layers --output inline amd64/node:19.1-alpine amd64/node:19.2-alpine
   sha256:ca7dd9ec2225f2385955c43b2379305acd51543c28cf1d4e94522b3d94cce3ce
 - sha256:4487691952c066cb3964b94606825bc96c698377909c7d74c889fd12e24e36a7
 + sha256:bfebca31f7556839677aca8626941ec4be0d5e2a1a59f1bd991807828de37167
@@ -624,145 +484,98 @@ dredge image compare layers --output inline amd64/node:19.1-alpine amd64/node:19
 + sha256:6e25476b6324255c964f6b86e587d867e79046e94933123d0f1312dbddfe87b7
 ```
 
-### Side-by-side output with history example
+Side-by-side example with `--history`:
 
-```console
-dredge image compare layers --history --no-color mcr.microsoft.com/dotnet/runtime:6.0.5-jammy-amd64 mcr.microsoft.com/dotnet/runtime:6.0.6-jammy-amd64
-┌──────────────────────────────────────────────────────────────────────────┬───────────┬─────────────────────────────────────────────────────────────────────────┐
-│ mcr.microsoft.com/dotnet/runtime:6.0.5-jammy-amd64                       │  Compare  │ mcr.microsoft.com/dotnet/runtime:6.0.6-jammy-amd64                      │
-├──────────────────────────────────────────────────────────────────────────┼───────────┼─────────────────────────────────────────────────────────────────────────┤
-│ sha256:405f018f9d1d0f351c196b841a7c7f226fb8ea448acd6339a9ed8741600275a2  │   Equal   │ sha256:405f018f9d1d0f351c196b841a7c7f226fb8ea448acd6339a9ed8741600275a2 │
-│ /bin/sh -c #(nop) ADD                                                    │           │ /bin/sh -c #(nop) ADD                                                   │
-│ file:11157b07dde10107f3f6f2b892c869ea83868475d5825167b5f466a7e410eb05 in │           │ file:11157b07dde10107f3f6f2b892c869ea83868475d5825167b5f466a7e410eb05   │
-│ /                                                                        │           │ in /                                                                    │
-│                                                                          │           │                                                                         │
-│ <empty layer>                                                            │   Equal   │ <empty layer>                                                           │
-│ /bin/sh -c #(nop)  CMD ["bash"]                                          │           │ /bin/sh -c #(nop)  CMD ["bash"]                                         │
-│                                                                          │           │                                                                         │
-│ sha256:7f5199084fb2409a567d45cbe1eebb7ad2bb92d2f2eeac1f9d7d1521b6529da5  │ Not Equal │ sha256:1d6b7ed86f8a0efb7b44af3ac71d881ea686c7e26f2bf9b509ffcee50d503a44 │
-│ /bin/sh -c apt-get update     && apt-get install -y                      │           │ /bin/sh -c apt-get update     && apt-get install -y                     │
-│ --no-install-recommends         ca-certificates                 libc6    │           │ --no-install-recommends         ca-certificates                 libc6   │
-│ libgcc1         libgssapi-krb5-2         libicu70         libssl3        │           │ libgcc1         libgssapi-krb5-2         libicu70         libssl3       │
-│ libstdc++6         zlib1g     && rm -rf /var/lib/apt/lists/*             │           │ libstdc++6         zlib1g     && rm -rf /var/lib/apt/lists/*            │
-│                                                                          │           │                                                                         │
-│ <empty layer>                                                            │   Equal   │ <empty layer>                                                           │
-│ /bin/sh -c #(nop)  ENV ASPNETCORE_URLS=http://+:80                       │           │ /bin/sh -c #(nop)  ENV ASPNETCORE_URLS=http://+:80                      │
-│ DOTNET_RUNNING_IN_CONTAINER=true                                         │           │ DOTNET_RUNNING_IN_CONTAINER=true                                        │
-│                                                                          │           │                                                                         │
-│ <empty layer>                                                            │ Not Equal │ <empty layer>                                                           │
-│ /bin/sh -c #(nop)  ENV DOTNET_VERSION=6.0.5                              │           │ /bin/sh -c #(nop)  ENV DOTNET_VERSION=6.0.6                             │
-│                                                                          │           │                                                                         │
-│ sha256:ae2c6691208b45534916003bf6e5607998bab42aa923dc5f1e21fc244f0a9832  │ Not Equal │ sha256:18a715d5177a41204dd062b5760565bd282526e22063ab158b4180833f5a5156 │
-│ /bin/sh -c #(nop) COPY                                                   │           │ /bin/sh -c #(nop) COPY                                                  │
-│ dir:49b45e3ccadd0521a7513b91e6cb00a52ff23f9e8004ce74c832042e93fe7e33 in  │           │ dir:fb7195f4bc42fce62a7104cc5ef211701a1267b4666b445b59f649b0f86ecaa6 in │
-│ /usr/share/dotnet                                                        │           │ /usr/share/dotnet                                                       │
-│                                                                          │           │                                                                         │
-│ sha256:114810c4073fb2a42557832ebfa76ec9a0f3ddcd13edf20b9f6d690f0d0be720  │ Not Equal │ sha256:6adc839fa9c17fc4a0f1965aa58b446f6531b4b926995080404321a223ce82b2 │
-│ /bin/sh -c ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet                │           │ /bin/sh -c ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet               │
-└──────────────────────────────────────────────────────────────────────────┴───────────┴─────────────────────────────────────────────────────────────────────────┘
+```shell
+dredge image compare layers --history --no-color \
+  mcr.microsoft.com/dotnet/runtime:6.0.5-jammy-amd64 \
+  mcr.microsoft.com/dotnet/runtime:6.0.6-jammy-amd64
 ```
 
 ## Compare files
 
-Compares the files in two images. Dredge downloads each image, applies its
-layers to a temporary directory, and starts the configured external comparison
-tool.
+Extracts two images into isolated temporary directories and launches the
+configured external diff tool. Configure `fileCompareTool.exePath` and
+`fileCompareTool.args` before running this command; see
+[Configure the file comparison tool](../settings.md#configure-the-file-comparison-tool).
 
-Before running this command, [configure the file comparison
-tool](../settings.md#configure-the-file-comparison-tool).
-
-Each comparison uses a separate directory under Dredge's temporary `compare`
-directory, so concurrent or later comparisons leave existing inputs unchanged.
-Dredge reports this path on standard error and returns after starting the tool,
-without waiting for the viewer to close.
-
-Dredge keeps the inputs because a GUI launcher can exit while a viewer still
-needs them. To remove the inputs, first close all comparison tools and wait for
-other Dredge operations to finish. Then run
-[`dredge settings clear-cache`](settings.md#clear-cache).
-
-If preparation fails or is canceled, or the tool cannot be launched, Dredge
-removes only that comparison's directory. If cleanup fails, Dredge reports the
-directory path and the error on standard error.
-
-```console
-dredge image compare files <base> <target> [--base-layer-index <n>] [--target-layer-index <n>] [--output <type>] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image compare files <base> <target> [--base-layer-index <n>] [--target-layer-index <n>] [--output <external-tool>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--base-layer-index` | Apply base-image layers from index `0` through this zero-based index |
-| `--target-layer-index` | Apply target-image layers from index `0` through this zero-based index |
-| `--output` | Output type. The supported and default value is `external-tool` |
+| --- | --- |
+| `--base-layer-index <n>` | Compare the base image through layer `<n>`, inclusive (indexes start at `0`) |
+| `--target-layer-index <n>` | Compare the target image through layer `<n>`, inclusive (indexes start at `0`) |
+| `--output <type>` | Output target (`external-tool`, the only supported value and default) |
 
-Example — compare two images:
+Dredge prints the staged comparison path on `stderr` and exits once the
+configured launcher starts. It keeps the directory so the diff viewer can
+continue using its inputs. After closing the viewer, run
+[`dredge settings clear-cache`](settings.md#clear-cache) to remove it. If
+preparing the comparison fails or the launcher cannot start, Dredge removes
+that comparison's directory automatically.
 
-```console
+Compare the final filesystems of two tags:
+
+```shell
 dredge image compare files amd64/node:19.1-alpine amd64/node:19.2-alpine
 ```
 
-Example — compare only the first two layers:
+Compare changes introduced between layer `1` and layer `2` of the same image:
 
-```console
-dredge image compare files amd64/node:19.1-alpine amd64/node:19.2-alpine --base-layer-index 1 --target-layer-index 1
-```
-
-Example — compare layers within a single image (difference between the 2nd and 3rd layer):
-
-```console
+```shell
 dredge image compare files amd64/node:19.1-alpine amd64/node:19.1-alpine --base-layer-index 1 --target-layer-index 2
 ```
 
 ## Save layers
 
-Saves the extracted layers of an image to disk.
+Extracts image layers to disk either squashed into one directory (default) or
+as separate `layer<index>-<digest>` directories (`--no-squash`).
 
-```console
-dredge image save-layers <image> <output-path> [--no-squash] [--layer-index <n>] [--force] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image save-layers <image> <output-path> [--no-squash] [--layer-index <n>] [--force] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
-Set `output-path` to a new path or an existing regular directory. By default,
-an existing directory must be empty. Use `--force` to write to a non-empty
-directory.
-
-On Unix hosts, exported files and explicit directories retain their archived
-permission bits.
-
-On Windows, characters that cannot appear in file names are replaced with `-`.
-
 | Option | Description |
-|--------|-------------|
-| `--no-squash` | Save each selected layer in a separate directory instead of merging the layers |
-| `--layer-index` | Select a zero-based layer index. With squashing, Dredge applies layers `0` through this index. With `--no-squash`, Dredge saves only this layer |
-| `--force` | Allow writes to a non-empty output directory. Squashed output may overwrite, replace, or delete entries, including entries targeted by OCI whiteouts. With `--no-squash`, Dredge replaces each matching `layer<index>-<digest>` directory |
+| --- | --- |
+| `--no-squash` | Write each layer to its own `layer<index>-<digest>` subdirectory instead of merging layers |
+| `--layer-index <n>` | Indexes start at `0`. With squashing, apply layers through `<n>`, inclusive; with `--no-squash`, export only layer `<n>` |
+| `--force` | Permit writing into a non-empty `<output-path>` (may overwrite or delete files when squashing, or replace matching `layer<index>-<digest>` folders with `--no-squash`) |
+
+Without `--force`, `<output-path>` must either not exist or be an empty
+directory. On Unix hosts, exported entries keep archived permission bits; on
+Windows hosts, invalid filename characters are replaced with `-`.
 
 Example:
 
-```console
-dredge image save-layers amd64/node:19.2-alpine out/layers/node
+```shell
+dredge image save-layers amd64/node:19.2-alpine ./out/node-rootfs
 ```
 
 ## Dockerfile
 
-Generates a Dockerfile that represents an image.
+Reconstructs a readable Dockerfile from an image's configuration and layer
+history. For Windows images, Dredge queries `mcr.microsoft.com` to identify the
+matching `FROM mcr.microsoft.com/windows/...` base image and skips base-image
+history entries.
 
-```console
-dredge image dockerfile <image> [--no-format] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>]
+```shell
+dredge image dockerfile <image> [--no-format] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--no-format` | Disable heuristic line-break formatting |
+| --- | --- |
+| `--no-format` | Disable heuristic line-break formatting of shell and PowerShell `RUN` commands |
 | `--no-color` | Disable syntax coloring |
 
-Formatting adds line breaks to unquoted shell commands, including commands inside
-balanced, nested `$()` substitutions. It preserves quoted operands, escaped
-characters, shell comments, parameter expansions, and arithmetic expansions.
+By default, Dredge inserts line breaks across chained shell commands (including
+balanced `$()` command substitutions) and PowerShell `-Command` statements when
+parsing is lossless, leaving complex constructs such as here-documents, `case`
+blocks, or nested double-quoted PowerShell scripts untouched.
 
-If the formatter cannot safely interpret the syntax, it leaves the affected text
-unformatted. This includes here-documents, `case` expressions, and deeply nested
-substitutions.
+Example:
 
-For quoted PowerShell `-Command` scripts, formatting adds line breaks between
-statements but preserves single-quoted strings, including doubled apostrophes.
-Scripts with nested double quotes, comments, or escape syntax remain unformatted.
+```shell
+dredge image dockerfile mcr.microsoft.com/dotnet/runtime:10.0 --os linux --arch amd64 --no-color
+```

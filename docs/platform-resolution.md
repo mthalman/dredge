@@ -1,80 +1,90 @@
-# Resolve a platform-specific image
+# Resolve multi-architecture images
 
-An image tag can identify a manifest list that contains images for multiple
-operating systems or architectures. Commands that operate on one image must
-select exactly one manifest from that list.
+A container tag often points to a Docker manifest list or OCI image index that
+lists images for multiple operating systems and CPU architectures. Commands
+that inspect or compare a single image must narrow a manifest list to one
+platform-specific image manifest.
 
-Dredge filters the manifest list by the platform values you provide.
-Noninteractive commands require exactly one matching manifest. If no manifests
-or multiple manifests match, Dredge reports an error and suggests running
-`dredge manifest get` to inspect the available platforms.
+Non-interactive commands require the filter to match **exactly one** manifest.
+If zero or multiple manifests match, Dredge exits with `1` and suggests running
+`dredge manifest get <image>` to inspect the available platforms.
 
-The interactive `image explore` command lets you choose a platform when
-several match. When comparing Windows registry images, the explorer also
-supports selecting a compatible target version; see
-[Comparing images](commands/images.md#comparing-images).
+In interactive terminal mode (`--output tui`), [`dredge image explore`](image-explorer.md)
+opens a platform picker when multiple manifests match. When comparing Windows
+registry images inside the explorer, Dredge also lets you select a compatible
+target OS version if an exact OS-version match is unavailable; see
+[Compare another image](image-explorer.md#compare-another-image).
 
 ## Commands that resolve platforms
 
-The following commands use platform resolution for registry images:
+Platform resolution applies to:
 
-- [`manifest resolve`](commands/manifests.md#resolve)
-- Every [`image`](commands/images.md) subcommand
+- [`dredge manifest resolve`](commands/manifests.md#resolve)
+- Every [`dredge image`](commands/images.md) subcommand **except**
+  [`dredge image compare report`](commands/images.md#compare-report) (which
+  renders saved semantic comparison JSON offline)
 
-## Select a platform
+`manifest get`, `manifest digest`, and `manifest delete` operate on the
+top-level manifest or manifest list directly without platform filtering.
 
-Pass one or more platform options to a command:
+## Select a platform on the command line
 
-- `--os`: Operating system, such as `linux` or `windows`.
-- `--os-version`: Operating system version, such as `10.0.20348.1129`.
-- `--arch`: Architecture, such as `amd64`, `arm`, or `arm64`.
+Pass any combination of platform options needed to leave one matching manifest:
 
-For example:
+- `--os <os>`: Operating system, such as `linux` or `windows`.
+- `--arch <arch>`: CPU architecture, such as `amd64`, `arm64`, or `arm`.
+- `--os-version <version>`: Operating system version, such as
+  `10.0.20348.1129` for Windows images.
 
-```console
+For example, resolve `alpine:latest` to its Linux `amd64` digest:
+
+```shell
 dredge manifest resolve alpine:latest --os linux --arch amd64
 ```
 
-You do not need to specify every value. Provide enough values to leave one
-matching manifest.
+### Docker Engine (`docker://`) platform checks
 
-For [`docker://` image sources](commands/images.md#image-sources), Dredge checks
-that the local image matches the requested platform. The Docker Engine client
-cannot select another platform from an image index. Use a concrete matching
-local image ID if the requested platform does not match.
+For [`docker://` image sources](image-sources.md), Docker Engine exposes a
+single local image configuration rather than selectable manifest-list entries.
+Dredge verifies that the daemon image's OS, architecture, and OS version match
+any requested platform options or saved `platform.*` settings. If they do not
+match, pass a local image tag or `docker://sha256:<id>` built for the target
+platform, or override saved platform settings on the command line.
 
 ## Set default platform values
 
-To reuse platform values across commands, save them in the
-[Dredge settings file](settings.md):
+Save frequently used platform filters in [`settings.json`](settings.md) so you
+do not need to repeat `--os` and `--arch` on every command:
 
-```json
-{
-  "platform": {
-    "os": "<os-name>",
-    "osVersion": "<os-version>",
-    "arch": "<architecture>"
-  }
-}
-```
-
-Set each value with [`dredge settings set`](commands/settings.md#set):
-
-```console
+```shell
 dredge settings set platform.os linux
 dredge settings set platform.arch amd64
 ```
 
-## Precedence
+Those commands write the `platform` section of `settings.json`:
 
-For each platform value, a command-line option takes precedence over the
-corresponding saved setting. If you omit an option, Dredge uses its saved
-setting. If both values are empty, Dredge does not filter on that field.
+```json
+{
+  "platform": {
+    "os": "linux",
+    "osVersion": "",
+    "arch": "amd64"
+  }
+}
+```
 
-Pass `--os-version=""` to ignore a saved `platform.osVersion` for one command
-without changing the setting. For example, if `myimage:dev` is a Linux amd64
-image in the selected Docker engine:
+## Precedence and clearing a saved filter
 
-```console
+For each field (`os`, `osVersion`, `arch`), Dredge resolves values in this
+order:
+
+1. The CLI option (`--os`, `--os-version`, `--arch`).
+2. The saved setting (`platform.os`, `platform.osVersion`, `platform.arch`).
+3. Unfiltered when both are empty.
+
+Pass an empty string on the command line (for example, `--os-version=""`) to
+ignore a saved setting for a single invocation without editing `settings.json`:
+
+```shell
 dredge image inspect docker://myimage:dev --os linux --arch amd64 --os-version=""
 ```
