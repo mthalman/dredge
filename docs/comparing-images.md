@@ -100,15 +100,14 @@ dredge image compare layers mcr.microsoft.com/dotnet/runtime:10.0.0 mcr.microsof
 ## Diff extracted files in an external tool
 
 `image compare files` extracts both images to temporary directories and opens
-your configured diff viewer (such as Beyond Compare, Meld, or Visual Studio
-Code).
+your configured directory-diff tool, such as Meld or Beyond Compare.
 
 1. Configure `fileCompareTool.exePath` and `fileCompareTool.args` once (see
    [Configure the file comparison tool](settings.md#configure-the-file-comparison-tool)):
 
    ```shell
-   dredge settings set fileCompareTool.exePath code
-   dredge settings set fileCompareTool.args "--new-window --diff \"{0}\" \"{1}\""
+   dredge settings set fileCompareTool.exePath meld
+   dredge settings set fileCompareTool.args "\"{0}\" \"{1}\""
    ```
 
 2. Compare two images:

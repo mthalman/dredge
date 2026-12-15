@@ -110,10 +110,10 @@ Keep these security and storage rules in mind:
 extracted base directory and `{1}` for the extracted target directory, adding
 quotes around placeholders if your diff tool expects quoted paths.
 
-For example, configure Visual Studio Code or Beyond Compare:
+For example, configure Meld when it is available on `PATH`:
 
 ```shell
-dredge settings set fileCompareTool.exePath "C:\Program Files\Beyond Compare 4\BCompare.exe"
+dredge settings set fileCompareTool.exePath meld
 dredge settings set fileCompareTool.args "\"{0}\" \"{1}\""
 ```
 
