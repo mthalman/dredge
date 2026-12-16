@@ -25,6 +25,8 @@ public class ResolveCommand : RegistryCommandBase<SetOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client = await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
             ManifestInfo manifestInfo =
                 (await ManifestHelper.GetResolvedManifestAsync(
@@ -35,7 +37,8 @@ public class ResolveCommand : RegistryCommandBase<SetOptions>
                     settingsStore)).ManifestInfo;
             ImageName fullyQualifiedDigest = new(imageName.Registry, imageName.Repo, tag: null, manifestInfo.DockerContentDigest);
 
-            Output.WriteLine(fullyQualifiedDigest.ToString());
+            output.Writer.WriteLine(fullyQualifiedDigest.ToString());
+            await output.CommitAsync(ct);
         });
     }
 }

@@ -22,13 +22,16 @@ public class CheckCommand : RegistryCommandBase<CheckOptions>
 
         await ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client =
                 await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
             // Fetch all types once instead of traversing the registry for each requirement.
             OciImageIndex index =
                 await ReferrerHelper.GetReferrersAsync(client, imageName, artifactType: null, ct);
             CheckResult result = GetResult(index);
-            WriteResult(result);
+            WriteResult(result, output.Writer);
+            await output.CommitAsync(ct);
             succeeded = result.Succeeded;
         });
 
@@ -45,21 +48,21 @@ public class CheckCommand : RegistryCommandBase<CheckOptions>
                 index.Manifests.Where(referrer =>
                     string.Equals(referrer.ArtifactType, artifactType, StringComparison.Ordinal)))));
 
-    private void WriteResult(CheckResult result)
+    private void WriteResult(CheckResult result, TextWriter output)
     {
         if (Options.OutputFormat == CheckOutput.Json)
         {
-            Output.WriteLine(JsonHelper.Serialize(result));
+            output.WriteLine(JsonHelper.Serialize(result));
             return;
         }
 
         foreach (ArtifactTypeCheckResult artifactTypeResult in result.Results)
         {
-            Output.WriteLine(
+            output.WriteLine(
                 $"{(artifactTypeResult.Found ? "PASS" : "FAIL")} {artifactTypeResult.ArtifactType}");
             foreach (ManifestReference referrer in artifactTypeResult.Referrers)
             {
-                Output.WriteLine($"  {referrer.Digest}");
+                output.WriteLine($"  {referrer.Digest}");
             }
         }
     }

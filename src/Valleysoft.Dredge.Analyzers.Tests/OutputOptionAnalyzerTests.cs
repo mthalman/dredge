@@ -22,14 +22,14 @@ public class OutputOptionAnalyzerTests
             public class CommandOptions
             {
                 private readonly System.CommandLine.Option<string> output =
-                    new("--output");
+                    new("--output-file");
             }
             """);
         Diagnostic diagnostic = Assert.Single(diagnostics);
 
         Assert.Equal("DRG009", diagnostic.Id);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal("\"--output\"", diagnostic.Location.SourceTree!.GetText()
+        Assert.Equal("\"--output-file\"", diagnostic.Location.SourceTree!.GetText()
             .ToString(diagnostic.Location.SourceSpan));
     }
 
@@ -50,11 +50,11 @@ public class OutputOptionAnalyzerTests
             public class CommandOptions
             {
                 private readonly System.CommandLine.Option<string> output =
-                    new("--format", "--output");
+                    new("--format", "--output-file");
 
                 public CommandOptions()
                 {
-                    output.Aliases.Add("--output");
+                    output.Aliases.Add("--output-file");
                 }
             }
             """);
@@ -80,11 +80,12 @@ public class OutputOptionAnalyzerTests
             public class CommandOptions
             {
                 private readonly System.CommandLine.Option<string> output =
-                    new("--format") { Aliases = { "--output" } };
+                    new("--format") { Aliases = { "--output-file" } };
             }
             """);
 
-        Assert.Equal("DRG009", Assert.Single(diagnostics).Id);
+        Assert.Equal(2, diagnostics.Length);
+        Assert.All(diagnostics, diagnostic => Assert.Equal("DRG009", diagnostic.Id));
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public class OutputOptionAnalyzerTests
             {
                 internal sealed class CliOutputPathOption : System.CommandLine.Option<string>
                 {
-                    public CliOutputPathOption(string description) : base("--output") { }
+                    public CliOutputPathOption(string description) : base("--output-file") { }
                 }
 
                 public class CommandOptions
@@ -183,7 +184,7 @@ public class OutputOptionAnalyzerTests
     }
 
     [Fact]
-    public async Task RawJsonOutputOptionIsDiagnosedOutsideTypedHelper()
+    public async Task RawFormatOptionIsDiagnosedOutsideTypedHelper()
     {
         ImmutableArray<Diagnostic> diagnostics = await Analyze("""
             namespace System.CommandLine
@@ -196,19 +197,19 @@ public class OutputOptionAnalyzerTests
 
             namespace Valleysoft.Dredge.Commands
             {
-                public sealed class JsonOutputOption : System.CommandLine.Option<string>
+                public sealed class CliOutputFormatOption : System.CommandLine.Option<string>
                 {
-                    public JsonOutputOption(string name) : base(name) { }
+                    public CliOutputFormatOption(string name) : base(name) { }
                 }
 
                 public sealed class CliOutputOption<T>
                 {
-                    private readonly JsonOutputOption option = new("--output");
+                    private readonly CliOutputFormatOption option = new("--format");
                 }
 
                 public class CommandOptions
                 {
-                    private readonly JsonOutputOption output = new("--output");
+                    private readonly CliOutputFormatOption output = new("--format");
                 }
             }
             """);

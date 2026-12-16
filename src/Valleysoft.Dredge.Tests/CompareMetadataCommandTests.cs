@@ -496,7 +496,7 @@ public class CompareMetadataCommandTests
             CreateSingleManifestSetup(CreateImageConfig(environmentVariables: ["A=2"])));
 
         int exitCode = await command
-            .Parse([baseImageName.ToString(), targetImageName.ToString(), "--output", "Json"])
+            .Parse([baseImageName.ToString(), targetImageName.ToString(), "--format", "Json"])
             .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
@@ -515,7 +515,7 @@ public class CompareMetadataCommandTests
             outputWriter: output);
 
         int exitCode = await command
-            .Parse([baseImageName.ToString(), targetImageName.ToString(), "--output", "Json"])
+            .Parse([baseImageName.ToString(), targetImageName.ToString(), "--format", "Json"])
             .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
@@ -539,7 +539,7 @@ public class CompareMetadataCommandTests
             compareCommand.Subcommands,
             static command => command.Name == "metadata");
 
-        Assert.Contains(metadataCommand.Options, static option => option.Name == "--output");
+        Assert.Contains(metadataCommand.Options, static option => option.Name == "--format");
         Assert.Contains(metadataCommand.Options, static option => option.Name == "--no-color");
         Assert.Contains(metadataCommand.Options, static option => option.Name == "--os");
         Assert.Contains(metadataCommand.Options, static option => option.Name == "--arch");

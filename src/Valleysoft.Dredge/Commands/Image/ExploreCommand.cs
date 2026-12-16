@@ -17,12 +17,20 @@ public sealed class ExploreCommand : RegistryCommandBase<ExploreOptions>
         ImageSourceReference image = ImageSourceReference.Parse(Options.Image);
         return ExecuteCommandAsync(image.Registry, cancellationToken, async ct =>
         {
+            if (Options.OutputFormat == ExploreOutput.Tui && Options.OutputPath is not null)
+            {
+                throw new InvalidOperationException("--output-file can only be used with '--format html'.");
+            }
+
             if (Options.OutputFormat == ExploreOutput.Html)
             {
+                await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                    Options.OutputPath, Options.ForceOutput, Output);
                 string report = await HtmlImageReport.CreateAsync(
                     ImageSourceFactory ?? new ImageSourceFactory(DockerRegistryClientFactory),
                     DockerRegistryClientFactory, Options, Error, ct);
-                await Output.WriteAsync(report.AsMemory(), ct);
+                await output.Writer.WriteAsync(report.AsMemory(), ct);
+                await output.CommitAsync(ct);
                 return;
             }
 

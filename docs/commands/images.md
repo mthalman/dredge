@@ -9,7 +9,7 @@ Docker Engine.
 | [`os`](#os) | Print operating system metadata |
 | [`explore`](#explore) | Open the interactive explorer or generate an HTML report |
 | [`ls`](#ls) | List effective filesystem entries and layer provenance |
-| [`cat`](#cat) | Stream an image file to standard output |
+| [`cat`](#cat) | Stream an image file to standard output or a file |
 | [`extract`](#extract) | Extract a file or directory subtree to disk |
 | [`compare semantic`](#compare-semantic) | Compare filesystem, packages, config, layers, and sizes |
 | [`compare report`](#compare-report) | Render Markdown tables from semantic comparison JSON |
@@ -20,6 +20,9 @@ Docker Engine.
 | [`dockerfile`](#dockerfile) | Reconstruct a Dockerfile from image metadata and history |
 
 ## Shared options and image sources
+
+For commands that accept `--output-file`, see
+[Save command output](../README.md#save-command-output).
 
 Every `dredge image` subcommand **except [`compare report`](#compare-report)**
 accepts these shared options:
@@ -69,7 +72,7 @@ for full details.
 Prints the OCI or Docker image configuration JSON for the resolved image.
 
 ```shell
-dredge image inspect <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image inspect <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 Example:
@@ -115,7 +118,7 @@ Prints OS release metadata as JSON for Linux and Windows images, or exits with
   casing (`Type` and `Version`).
 
 ```shell
-dredge image os <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image os <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 Linux example:
@@ -161,15 +164,15 @@ Output:
 
 ## Explore
 
-Opens the full-screen terminal explorer (`--output tui`) or writes a
-self-contained interactive HTML report to standard output (`--output html`).
+Opens the full-screen terminal explorer (`--format tui`) or generates a
+self-contained interactive HTML report (`--format html`).
 
 For interactive exploration, package inspection, wasted-space insights, and
 in-app comparisons, see
 [Explore images and generate HTML reports](../image-explorer.md).
 
 ```shell
-dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--output <tui|html>] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-image <image> ...] [--format <tui|html>] [--no-mouse] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
@@ -177,7 +180,8 @@ dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-im
 | `--layer <n>` | Select zero-based layer `<n>` on startup |
 | `--compare <image-or-tag>` | Open in comparison mode against another image or a bare tag in the same repository |
 | `--base-image <image>` | Mark layers belonging to an ancestor image (repeatable; defaults to image annotations when present) |
-| `--output <tui\|html>` | Launch the terminal UI (`tui`, default) or write a standalone HTML report to `stdout` (`html`) |
+| `--format <tui\|html>` | Launch the terminal UI (`tui`, default) or generate a standalone HTML report (`html`) |
+| `--output-file <path>` | Save the HTML report instead of writing it to standard output. Available only with `--format html`. |
 | `--no-mouse` | Disable mouse capture in the terminal UI so the terminal handles text selection |
 
 ### HTML reports
@@ -185,11 +189,11 @@ dredge image explore <image> [--layer <n>] [--compare <image-or-tag>] [--base-im
 Write a standalone HTML report for a single image or a tag comparison:
 
 ```shell
-dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --output html > report.html
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --format html --output-file report.html
 ```
 
 ```shell
-dredge image explore myrepo/app:base --compare dev --os linux --arch amd64 --output html > comparison.html
+dredge image explore myrepo/app:base --compare dev --os linux --arch amd64 --format html --output-file comparison.html
 ```
 
 ## Ls
@@ -198,7 +202,7 @@ Lists entries in an image's effective filesystem without extracting the full
 image to disk.
 
 ```shell
-dredge image ls <image> [path] [-l|--long] [--provenance] [--recursive] [--show-deleted] [--layer <index>] [--output <text|json>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image ls <image> [path] [-l|--long] [--provenance] [--recursive] [--show-deleted] [--layer <index>] [--format <text|json>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
@@ -208,7 +212,7 @@ dredge image ls <image> [path] [-l|--long] [--provenance] [--recursive] [--show-
 | `--recursive` | Recursively list all descendants under `path` (or `/`) |
 | `--show-deleted` | Include entries removed by ordinary or opaque OCI whiteouts |
 | `--layer <index>` | Inspect filesystem state after applying layer `<index>` and all earlier layers (indexes start at `0`) |
-| `--output <text\|json>` | Render human-readable text (`text`, default) or camelCase JSON (`json`) |
+| `--format <text\|json>` | Render human-readable text (`text`, default) or camelCase JSON (`json`) |
 
 By default, `image ls` lists direct children of `/` or `path` (leading `/` is
 optional). If `path` names a file or link, only that entry is listed. Terminal
@@ -216,10 +220,10 @@ optional). If `path` names a file or link, only that entry is listed. Terminal
 line.
 
 For Windows images, `--long` prints `win:` with hexadecimal Windows file
-attributes and `?` for UID/GID. `--output json` adds a `windows` metadata
+attributes and `?` for UID/GID. `--format json` adds a `windows` metadata
 object; top-level `mode`, `userId`, and `groupId` reflect archive headers
 rather than Windows ACLs. Text detail flags (`-l`, `--provenance`) do not change
-`--output json`.
+`--format json`.
 
 List directory entries one per line when redirected:
 
@@ -252,7 +256,7 @@ Output:
 Emit JSON metadata:
 
 ```shell
-dredge image ls alpine:3.22.1 /etc/alpine-release --output json
+dredge image ls alpine:3.22.1 /etc/alpine-release --format json
 ```
 
 Output:
@@ -277,11 +281,11 @@ Output:
 
 ## Cat
 
-Writes the raw bytes of one effective image file to standard output, suitable
-for shell pipelines or binary redirection.
+Writes the raw bytes of one effective image file. Pipe standard output to
+another command, or save the bytes directly with `--output-file`.
 
 ```shell
-dredge image cat <image> <path> [--layer <index>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image cat <image> <path> [--layer <index>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
@@ -339,12 +343,12 @@ image configuration, layers, and sizes without launching a UI. For workflow
 guidance, see [Compare container images](../comparing-images.md).
 
 ```shell
-dredge image compare semantic <base> <target> [--output <text|json>] [--scope <files|packages|config|layers|sizes> ...] [--ignore-path <glob> ...] [--include-timestamps] [--limit <n>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image compare semantic <base> <target> [--format <text|json>] [--scope <files|packages|config|layers|sizes> ...] [--ignore-path <glob> ...] [--include-timestamps] [--limit <n>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
-| `--output <text\|json>` | Render human-readable text (`text`, default) or versioned JSON (`json`) |
+| `--format <text\|json>` | Render human-readable text (`text`, default) or versioned JSON (`json`) |
 | `--scope <name>` | Restrict comparison to `files`, `packages`, `config`, `layers`, or `sizes` (repeatable; default compares all five) |
 | `--ignore-path <glob>` | Exclude matching image-relative `/` globs from `files` comparison (`*` and `?` match within a segment; `**` crosses segments; repeatable) |
 | `--include-timestamps` | Treat file modification timestamp changes as differences |
@@ -375,11 +379,11 @@ dredge image compare semantic app:previous app:current \
 ## Compare report
 
 Renders Markdown summary and detail tables from saved
-`image compare semantic --output json` output without contacting registries or
+`image compare semantic --format json` output without contacting registries or
 Docker Engine. This command does not accept platform or Docker connection flags.
 
 ```shell
-dredge image compare report <input> [--limit <n>] [--incomplete <fail|warn>]
+dredge image compare report <input> [--limit <n>] [--incomplete <fail|warn>] [--output-file <path>] [--force]
 ```
 
 | Argument / option | Description |
@@ -396,7 +400,7 @@ dredge image compare report <input> [--limit <n>] [--incomplete <fail|warn>]
 Example:
 
 ```shell
-dredge image compare report comparison.json --limit 100 > report.md
+dredge image compare report comparison.json --limit 100 --output-file report.md
 ```
 
 ## Compare metadata
@@ -406,12 +410,12 @@ layer history. When both images are registry references, Dredge does not
 download image layers.
 
 ```shell
-dredge image compare metadata <base> <target> [--output <side-by-side|inline|json>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image compare metadata <base> <target> [--format <side-by-side|inline|json>] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
-| `--output <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
+| `--format <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
 | `--no-color` | Disable color output and use text diff markers |
 
 For two registry images, Dredge compares the full multi-platform index (when
@@ -428,7 +432,7 @@ and history only.
 Example:
 
 ```shell
-dredge image compare metadata --output inline \
+dredge image compare metadata --format inline \
   mcr.microsoft.com/dotnet/runtime:9.0.0 \
   mcr.microsoft.com/dotnet/runtime:10.0.0 \
   --os linux --arch amd64
@@ -446,12 +450,12 @@ Example excerpt:
 Compares the ordered layers of two images.
 
 ```shell
-dredge image compare layers <base> <target> [--output <side-by-side|inline|json>] [--history] [--compressed-size] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image compare layers <base> <target> [--format <side-by-side|inline|json>] [--history] [--compressed-size] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
-| `--output <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
+| `--format <format>` | Output format: `side-by-side` (default), `inline`, or `json` |
 | `--history` | Include Dockerfile layer history entries alongside digests |
 | `--compressed-size` | Include compressed layer sizes (`null` in JSON for `docker://` layers) |
 | `--no-color` | Disable color output and use text diff markers |
@@ -469,7 +473,7 @@ both images and notes this on `stderr`.
 Inline example:
 
 ```shell
-dredge image compare layers --output inline amd64/node:19.1-alpine amd64/node:19.2-alpine
+dredge image compare layers --format inline amd64/node:19.1-alpine amd64/node:19.2-alpine
 ```
 
 Output:
@@ -500,14 +504,14 @@ configured external diff tool. Configure `fileCompareTool.exePath` and
 [Configure the file comparison tool](../settings.md#configure-the-file-comparison-tool).
 
 ```shell
-dredge image compare files <base> <target> [--base-layer-index <n>] [--target-layer-index <n>] [--output <external-tool>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image compare files <base> <target> [--base-layer-index <n>] [--target-layer-index <n>] [--format <external-tool>] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--base-layer-index <n>` | Compare the base image through layer `<n>`, inclusive (indexes start at `0`) |
 | `--target-layer-index <n>` | Compare the target image through layer `<n>`, inclusive (indexes start at `0`) |
-| `--output <type>` | Output target (`external-tool`, the only supported value and default) |
+| `--format <type>` | Output target (`external-tool`, the only supported value and default) |
 
 Dredge prints the staged comparison path on `stderr` and exits once the
 configured launcher starts. It keeps the directory so the diff viewer can
@@ -561,7 +565,7 @@ matching `FROM mcr.microsoft.com/windows/...` base image and skips base-image
 history entries.
 
 ```shell
-dredge image dockerfile <image> [--no-format] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>]
+dredge image dockerfile <image> [--no-format] [--no-color] [--os <os>] [--arch <arch>] [--os-version <version>] [--docker-context <name> | --docker-host <endpoint>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |

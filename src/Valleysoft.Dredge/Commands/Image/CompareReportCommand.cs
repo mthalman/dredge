@@ -10,10 +10,13 @@ public sealed class CompareReportOptions : OptionsBase
     private readonly Argument<string> input;
     private readonly Option<int> limit;
     private readonly Option<string> incomplete;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Input { get; set; } = string.Empty;
     public int Limit { get; set; } = 50;
     public bool FailOnIncomplete { get; set; } = true;
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public CompareReportOptions()
     {
@@ -24,6 +27,7 @@ public sealed class CompareReportOptions : OptionsBase
             Description = "How to handle partial coverage: fail or warn",
             DefaultValueFactory = _ => "fail"
         });
+        outputDestination = AddOutputOptions();
     }
 
     public override void SetCommandOptions(Command cmd)
@@ -48,6 +52,7 @@ public sealed class CompareReportOptions : OptionsBase
         Input = GetValue(input);
         Limit = GetValue(limit);
         FailOnIncomplete = GetValue(incomplete) != "warn";
+        BindOutputOptions(outputDestination);
     }
 }
 
@@ -83,7 +88,11 @@ public sealed class CompareReportCommand : Command
                     ? await Console.In.ReadToEndAsync(ct)
                     : await File.ReadAllTextAsync(reportOptions.Input, ct);
                 CompareResult result = ReadResult(json);
-                await output.WriteAsync(CompareMarkdownRenderer.Render(result, reportOptions.Limit).AsMemory(), ct);
+                await using CliTextOutputDestination destination = CliTextOutputDestination.Open(
+                    reportOptions.OutputPath, reportOptions.ForceOutput, output);
+                await destination.Writer.WriteAsync(
+                    CompareMarkdownRenderer.Render(result, reportOptions.Limit).AsMemory(), ct);
+                await destination.CommitAsync(ct);
                 incomplete = !result.Complete;
             },
             error,

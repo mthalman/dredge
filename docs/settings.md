@@ -42,8 +42,8 @@ Setting names use case-sensitive dot notation:
 `d.hh:mm:ss`). Set it to `""`, `"null"`, `"00:00:00"`, or a negative `TimeSpan`
 to disable the timeout. Positive values cannot exceed `TimeSpan.FromMilliseconds(int.MaxValue)`
 (approximately 24.85 days). `image explore` does not enforce
-`operations.timeout` for interactive exploration (`--output tui`) or HTML report
-generation (`--output html`).
+`operations.timeout` for interactive exploration (`--format tui`) or HTML report
+generation (`--format html`).
 
 ### Explorer text viewer rules
 

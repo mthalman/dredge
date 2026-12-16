@@ -9,7 +9,7 @@ Non-interactive commands require the filter to match **exactly one** manifest.
 If zero or multiple manifests match, Dredge exits with `1` and suggests running
 `dredge manifest get <image>` to inspect the available platforms.
 
-In interactive terminal mode (`--output tui`), [`dredge image explore`](image-explorer.md)
+In interactive terminal mode (`--format tui`), [`dredge image explore`](image-explorer.md)
 opens a platform picker when multiple manifests match. When comparing Windows
 registry images inside the explorer, Dredge also lets you select a compatible
 target OS version if an exact OS-version match is unavailable; see

@@ -38,7 +38,7 @@ internal sealed class ImageCommandIntegrationScenarios
                 imageName,
                 "--recursive",
                 "--show-deleted",
-                "--output",
+                "--format",
                 "json");
 
             string extractPath = Path.Combine(tempRoot, "extract");
@@ -236,7 +236,7 @@ internal sealed class ImageCommandIntegrationScenarios
             .Parse([
                 baseName,
                 targetName,
-                "--output",
+                "--format",
                 "json",
                 "--history",
                 "--compressed-size"])
@@ -256,7 +256,7 @@ internal sealed class ImageCommandIntegrationScenarios
                     new AppSettingsStore(Path.Combine(settingsRoot, "settings.json"))),
                 baseName,
                 targetName,
-                "--output",
+                "--format",
                 "json");
         }
         finally

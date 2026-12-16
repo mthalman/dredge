@@ -33,6 +33,8 @@ public class LsCommand : RegistryCommandBase<LsOptions>
         ImageSourceReference reference = ImageSourceReference.Parse(Options.Image);
         return ExecuteCommandAsync(reference.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
             await using ResolvedImage source = await OpenImageAsync(Options.Image, Options, ct,
                 requirements: ImageSourceRequirements.LinuxFileSystem);
             source.Report(Error);
@@ -43,11 +45,20 @@ public class LsCommand : RegistryCommandBase<LsOptions>
                 await ImageFileSystem.CreateAsync(
                     source, ct, store,
                     maxLayerIndex: Options.Layer);
-            WriteOutput(fileSystem, Options);
+            WriteOutput(
+                fileSystem,
+                Options,
+                output.Writer,
+                Options.OutputPath is null or "-" && ansiConsole.Profile.Out.IsTerminal);
+            await output.CommitAsync(ct);
         });
     }
 
-    private void WriteOutput(ImageFileSystem fileSystem, LsOptions options)
+    private void WriteOutput(
+        ImageFileSystem fileSystem,
+        LsOptions options,
+        TextWriter output,
+        bool isTerminal)
     {
         IReadOnlyList<ImageFileSystemEntry> entries =
             fileSystem.List(options.Path, options.Recursive, options.ShowDeleted);
@@ -64,18 +75,20 @@ public class LsCommand : RegistryCommandBase<LsOptions>
         }
         if (options.OutputFormat == LsOutput.Json)
         {
-            ansiConsole.Profile.Out.Writer.WriteLine(JsonHelper.Serialize(entries.ToArray()));
+            output.WriteLine(JsonHelper.Serialize(entries.ToArray()));
         }
         else
         {
-            WriteTextOutput(entries, options, fileSystem.Semantics);
+            WriteTextOutput(entries, options, fileSystem.Semantics, output, isTerminal);
         }
     }
 
     private void WriteTextOutput(
         IEnumerable<ImageFileSystemEntry> entries,
         LsOptions options,
-        ImageFileSystemSemantics semantics)
+        ImageFileSystemSemantics semantics,
+        TextWriter output,
+        bool isTerminal)
     {
         ImageFileSystemEntry[] entryArray = [.. entries];
         string listedPath = semantics.NormalizeRequested(options.Path);
@@ -83,7 +96,7 @@ public class LsCommand : RegistryCommandBase<LsOptions>
         {
             IEnumerable<string> namePaths = entryArray.Select(
                 entry => FormatPath(entry, listedPath, semantics));
-            if (ansiConsole.Profile.Out.IsTerminal)
+            if (isTerminal)
             {
                 ansiConsole.Write(new Columns(namePaths.Select(path => new Text(path))));
             }
@@ -91,7 +104,7 @@ public class LsCommand : RegistryCommandBase<LsOptions>
             {
                 foreach (string path in namePaths)
                 {
-                    ansiConsole.Profile.Out.Writer.WriteLine(path);
+                    output.WriteLine(path);
                 }
             }
             return;
@@ -116,7 +129,7 @@ public class LsCommand : RegistryCommandBase<LsOptions>
         for (int index = 0; index < entryArray.Length; index++)
         {
             ImageFileSystemEntry entry = entryArray[index];
-            TextWriter writer = ansiConsole.Profile.Out.Writer;
+            TextWriter writer = output;
             if (options.Long)
             {
                 writer.Write(FormatMode(entry));

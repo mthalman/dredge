@@ -94,7 +94,7 @@ public class DaemonImageCommandIntegrationTests
 
             using StringWriter listing = new();
             Assert.Equal(0, await InvokeAsync(new LsCommand(factory.Object, ConsoleFor(listing), cache.Paths),
-                sources, reference, "--recursive", "--output", "json"));
+                sources, reference, "--recursive", "--format", "json"));
             Assert.Contains(JsonNode.Parse(listing.ToString())!.AsArray(),
                 static entry => entry!["path"]!.GetValue<string>() == "hello");
 
@@ -128,7 +128,7 @@ public class DaemonImageCommandIntegrationTests
                 {
                     using StringWriter layers = new();
                     Assert.Equal(0, await InvokeAsync(new CompareLayersCommand(factory.Object, ConsoleFor(layers)),
-                        sources, before, after, "--output", "json", "--compressed-size"));
+                        sources, before, after, "--format", "json", "--compressed-size"));
                     JsonNode layerResult = JsonNode.Parse(layers.ToString())!;
                     Assert.True(layerResult["summary"]!["areEqual"]!.GetValue<bool>());
                     bool contentComparison = before.StartsWith("docker://", StringComparison.Ordinal) ||
@@ -154,7 +154,7 @@ public class DaemonImageCommandIntegrationTests
 
                     using StringWriter metadata = new();
                     Assert.Equal(0, await InvokeAsync(new CompareMetadataCommand(factory.Object, ConsoleFor(metadata)),
-                        sources, before, after, "--output", "json"));
+                        sources, before, after, "--format", "json"));
                     Assert.True(JsonNode.Parse(metadata.ToString())!["summary"]!["areEqual"]!.GetValue<bool>());
 
                     AppSettings comparisonSettings = new();

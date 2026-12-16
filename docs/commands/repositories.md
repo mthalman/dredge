@@ -11,14 +11,16 @@ Query repository names from registries that expose the `/v2/_catalog` endpoint.
 Lists repositories in `<registry>`. Docker Hub does not implement the OCI
 `/v2/_catalog` endpoint and is not supported by this command.
 
+See [Save command output](../README.md#save-command-output) for file options.
+
 ```shell
-dredge repo list <registry> [--limit <count>] [--output <json|text>]
+dredge repo list <registry> [--limit <count>] [--format <json|text>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--limit <count>` | Collect at most `<count>` repositories (`> 0`) before sorting and printing |
-| `--output <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
+| `--format <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
 
 By default, Dredge lists all repositories. `--limit <count>` restricts the
 results to at most that many repositories, sorted for display.

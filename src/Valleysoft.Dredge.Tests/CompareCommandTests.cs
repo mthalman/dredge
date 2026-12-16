@@ -19,7 +19,7 @@ public sealed class CompareCommandTests
         command.ImageSourceFactory = new ImageSourceFactory(new DockerRegistryClientFactory(),
             new TestAppSettingsStore(new AppSettings()), static connection => new DockerImageEngine(connection),
             Path.Combine(fixture.Root, "daemon-export"), indexStoreFactory: () => new LayerStore(Path.Combine(fixture.Root, "cache")));
-        var parsed = command.Parse("docker://dredge-406-base:fixture docker://dredge-406-target:fixture --scope files --scope config --output json --os linux --arch amd64");
+        var parsed = command.Parse("docker://dredge-406-base:fixture docker://dredge-406-target:fixture --scope files --scope config --format json --os linux --arch amd64");
         Assert.Empty(parsed.Errors);
         await parsed.InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
         Assert.Equal(2, fixture.Terminator!.ExitCode);
@@ -31,9 +31,9 @@ public sealed class CompareCommandTests
     }
 
     [Theory]
-    [InlineData("files", "--output", "external-tool")]
-    [InlineData("layers", "--output", "side-by-side")]
-    [InlineData("metadata", "--output", "inline")]
+    [InlineData("files", "--format", "external-tool")]
+    [InlineData("layers", "--format", "side-by-side")]
+    [InlineData("metadata", "--format", "inline")]
     public void LegacySubcommandsRetainOperandsAndOptions(string subcommand, string option, string value)
     {
         var command = new CompareCommand(Mock.Of<IDockerRegistryClientFactory>());
@@ -75,7 +75,7 @@ public sealed class CompareCommandTests
         else
         {
             Assert.Contains("<base>", help);
-            Assert.Contains("--output", help);
+            Assert.Contains("--format", help);
         }
         Assert.Single(help.Split('\n'), static line => line.Contains("--help", StringComparison.Ordinal));
         Assert.All(command.Arguments, static argument => Assert.False(argument.Hidden));
@@ -226,8 +226,8 @@ public sealed class CompareCommandTests
         using var fixture = new SemanticCompareFixture();
         fixture.Images["base"] = Image(Layer(Enumerable.Range(0, 105).Select(i => new TarItem($"dir/{i:D3}", "old")).ToArray()));
         fixture.Images["target"] = Image(Layer(Enumerable.Range(0, 105).Reverse().Select(i => new TarItem($"dir/{i:D3}", "new")).ToArray()));
-        var first = await fixture.CompareAsync("base", "target", "--scope", "files", "--output", "json", "--limit", "0");
-        var second = await fixture.CompareAsync("base", "target", "--scope", "files", "--output", "json", "--limit", "1");
+        var first = await fixture.CompareAsync("base", "target", "--scope", "files", "--format", "json", "--limit", "0");
+        var second = await fixture.CompareAsync("base", "target", "--scope", "files", "--format", "json", "--limit", "1");
         string json = JsonHelper.Serialize(first);
         Assert.Equal(json, JsonHelper.Serialize(second));
         using var document = JsonDocument.Parse(json);
@@ -442,7 +442,7 @@ public sealed class CompareCommandTests
         var parent = new CompareCommand(Mock.Of<IDockerRegistryClientFactory>());
         parent.Subcommands.Remove(parent.Subcommands.Single(static command => command.Name == "semantic"));
         parent.Subcommands.Add(fixture.Command(output));
-        int code = await parent.Parse("semantic base target --scope files --output json").InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
+        int code = await parent.Parse("semantic base target --scope files --format json").InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
         Assert.Equal(0, code);
         Assert.Equal(2, fixture.Terminator!.ExitCode);
         using var report = JsonDocument.Parse(output.ToString());
@@ -466,7 +466,7 @@ public sealed class CompareCommandTests
         using var fixture = new SemanticCompareFixture { FailTarget = true };
         fixture.Images["base"] = Image(Layer(new TarItem("file", "data")));
         using StringWriter output = new();
-        int code = await fixture.Command(output).Parse("base target --output json").InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
+        int code = await fixture.Command(output).Parse("base target --format json").InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
         Assert.Equal(0, code);
         Assert.Equal(1, fixture.Terminator!.ExitCode);
         Assert.Equal(1, fixture.Disposals);

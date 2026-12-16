@@ -13,14 +13,16 @@ Lists tags in `<repository>`. Pass a repository reference only (such as
 `ubuntu` or `mcr.microsoft.com/dotnet/runtime`); `:tag` and `@digest`
 qualifiers are rejected.
 
+See [Save command output](../README.md#save-command-output) for file options.
+
 ```shell
-dredge tag list <repository> [--limit <count>] [--output <json|text>]
+dredge tag list <repository> [--limit <count>] [--format <json|text>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--limit <count>` | Collect at most `<count>` tags (`> 0`) before sorting and printing |
-| `--output <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
+| `--format <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
 
 By default, Dredge lists all tags. `--limit <count>` restricts the results to
 at most that many tags, sorted for display.

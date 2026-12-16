@@ -259,7 +259,7 @@ public class RegistryCommandTests
         using StringWriter output = new();
         TestRepoListCommand command = new(CreateFactory(client.Object), output);
 
-        string[] args = format is null ? [Registry] : [Registry, "--output", format];
+        string[] args = format is null ? [Registry] : [Registry, "--format", format];
         int exitCode = await command
             .Parse(args)
             .InvokeAsync(
@@ -340,7 +340,7 @@ public class RegistryCommandTests
         using StringWriter output = new();
         TestTagListCommand command = new(CreateFactory(client.Object), output);
 
-        string[] args = format is null ? ["repo"] : ["repo", "--output", format];
+        string[] args = format is null ? ["repo"] : ["repo", "--format", format];
         int exitCode = await command
             .Parse(args)
             .InvokeAsync(

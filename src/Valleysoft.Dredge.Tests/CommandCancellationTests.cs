@@ -30,7 +30,7 @@ public class CommandCancellationTests
         using StringWriter error = new();
 
         int exitCode = CommandHelper.InvokeRootCommand(
-            command.Parse(["--output", "json"]),
+            command.Parse(["--format", "json"]),
             new InvocationConfiguration { Error = error });
 
         Assert.Equal(1, exitCode);
@@ -44,7 +44,7 @@ public class CommandCancellationTests
         using StringWriter error = new();
 
         int exitCode = CommandHelper.InvokeRootCommand(
-            command.Parse(["--output", "json"]),
+            command.Parse(["--output-file", "json"]),
             new InvocationConfiguration { Error = error });
 
         Assert.Equal(1, exitCode);
@@ -60,7 +60,7 @@ public class CommandCancellationTests
         {
             Errors = [new Error { Code = "DENIED", Message = "repository not allowed" }]
         };
-        ParseResult parseResult = new JsonOutputCommand().Parse(["--output", "json"]);
+        ParseResult parseResult = new JsonOutputCommand().Parse(["--format", "json"]);
         CommandHelper.SetJsonErrorOutput(parseResult);
 
         await CommandHelper.ExecuteCommandAsync(
@@ -247,7 +247,7 @@ public class CommandCancellationTests
     private sealed class FileOutputCommand : CommandWithOptions<FileOutputOptions>
     {
         public FileOutputCommand()
-            : base("file-output", "Command that takes a file path for --output")
+            : base("file-output", "Command that takes a file path for --output-file")
         {
         }
 
@@ -292,7 +292,7 @@ public class CommandCancellationTests
 
         public JsonOutputOptions()
         {
-            outputOption = Add(new Valleysoft.Dredge.Commands.JsonOutputOption(
+            outputOption = Add(new Valleysoft.Dredge.Commands.CliOutputFormatOption(
                 "Output format",
                 defaultValue: "text",
                 "text",
@@ -313,7 +313,7 @@ public class CommandCancellationTests
 
         public FileOutputOptions()
         {
-            outputOption = Add(new Option<string>("--output")
+            outputOption = Add(new Option<string>("--output-file")
             {
                 Description = "File path for the payload",
                 DefaultValueFactory = _ => "stdout"

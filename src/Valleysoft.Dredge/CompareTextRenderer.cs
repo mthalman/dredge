@@ -192,7 +192,7 @@ internal static class CompareTextRenderer
 
             if (shown < rows.Count)
             {
-                Line($"Showing {shown} of {rows.Count} differences; use --output json for all differences.");
+                Line($"Showing {shown} of {rows.Count} differences; use --format json for all differences.");
             }
         }
 

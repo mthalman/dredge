@@ -33,6 +33,8 @@ public class OsCommand : RegistryCommandBase<OsOptions>
         ImageSourceReference reference = ImageSourceReference.Parse(Options.Image);
         return ExecuteCommandAsync(reference.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination destination = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             await using ResolvedImage source = await OpenImageAsync(Options.Image, Options, ct,
                 requirements: reference.IsDaemon ? ImageSourceRequirements.LayerContent : ImageSourceRequirements.Metadata);
             source.Report(Error);
@@ -75,7 +77,8 @@ public class OsCommand : RegistryCommandBase<OsOptions>
             }
 
             string output = JsonHelper.Serialize(osInfo, JsonHelper.SettingsNoCamelCase);
-            Output.WriteLine(output);
+            destination.Writer.WriteLine(output);
+            await destination.CommitAsync(ct);
         });
     }
 

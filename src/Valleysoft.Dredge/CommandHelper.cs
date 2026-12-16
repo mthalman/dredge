@@ -146,7 +146,7 @@ internal static class CommandHelper
         foreach (SymbolResult child in parseResult.CommandResult.Children)
         {
             if (child is OptionResult optionResult &&
-                optionResult.Option is IJsonOutputOption &&
+                optionResult.Option is ICliOutputFormatOption &&
                 string.Equals(optionResult.GetValueOrDefault<string>(), "json", StringComparison.OrdinalIgnoreCase))
             {
                 return true;

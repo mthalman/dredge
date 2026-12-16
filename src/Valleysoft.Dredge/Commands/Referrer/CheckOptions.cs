@@ -7,10 +7,13 @@ public class CheckOptions : OptionsBase
     private readonly Argument<string> imageArgument;
     private readonly Option<string[]> artifactTypeOption;
     private readonly CliOutputOption<CheckOutput> outputOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Image { get; set; } = string.Empty;
     public string[] ArtifactTypes { get; set; } = [];
     public CheckOutput OutputFormat { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public CheckOptions()
     {
@@ -34,6 +37,7 @@ public class CheckOptions : OptionsBase
             ("summary", CheckOutput.Summary),
             ("json", CheckOutput.Json));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()
@@ -41,5 +45,6 @@ public class CheckOptions : OptionsBase
         Image = GetValue(imageArgument);
         ArtifactTypes = GetValue(artifactTypeOption) ?? [];
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
+        BindOutputOptions(outputDestination);
     }
 }

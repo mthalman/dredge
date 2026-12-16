@@ -14,6 +14,8 @@ public class ListCommand : RegistryCommandBase<ListOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination destination = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client = await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
             OciImageIndex index =
                 await ReferrerHelper.GetReferrersAsync(
@@ -24,7 +26,8 @@ public class ListCommand : RegistryCommandBase<ListOptions>
                     Options.Limit);
             string output = JsonHelper.Serialize(index);
 
-            Output.WriteLine(output);
+            destination.Writer.WriteLine(output);
+            await destination.CommitAsync(ct);
         });
     }
 }

@@ -14,6 +14,8 @@ public class InspectCommand : RegistryCommandBase<InspectOptions>
         ImageSourceReference reference = ImageSourceReference.Parse(Options.Image);
         return ExecuteCommandAsync(reference.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination destination = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             string content;
             if (reference.IsDaemon)
             {
@@ -35,7 +37,8 @@ public class InspectCommand : RegistryCommandBase<InspectOptions>
             }
             string output = JsonHelper.FormatJson(content) ??
                 throw new Exception($"Unable to deserialize content into JSON:\n{content}");
-            Output.WriteLine(output);
+            destination.Writer.WriteLine(output);
+            await destination.CommitAsync(ct);
         });
     }
 }

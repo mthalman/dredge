@@ -58,7 +58,7 @@ public class CommandStructureTests
             "--provenance",
             "--layer",
             "2",
-            "--output",
+            "--format",
             "json",
             "--os",
             "linux",
@@ -119,10 +119,10 @@ public class CommandStructureTests
         options.SetCommandOptions(command);
         Option outputOption = Assert.Single(
             command.Options,
-            static option => option.Name == "--output");
+            static option => option.Name == "--format");
 
         Assert.Equal("text|json", outputOption.HelpName);
-        Assert.Empty(command.Parse(["image", "--output", "JSON"]).Errors);
+        Assert.Empty(command.Parse(["image", "--format", "JSON"]).Errors);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class CommandStructureTests
             "1",
             "--target-layer-index",
             "2",
-            "--output",
+            "--format",
             "EXTERNAL-TOOL");
 
         Assert.Equal("base", options.BaseImage);
@@ -369,13 +369,13 @@ public class CommandStructureTests
             new CompareLayersOptions(),
             "base",
             "target",
-            "--output",
+            "--format",
             "SIDE-BY-SIDE");
         CompareMetadataOptions metadata = Bind(
             new CompareMetadataOptions(),
             "base",
             "target",
-            "--output",
+            "--format",
             "INLINE");
 
         Assert.Equal(CompareOutput.SideBySide, layers.OutputFormat);
@@ -401,7 +401,7 @@ public class CommandStructureTests
             options.SetCommandOptions(command);
             Option outputOption = Assert.Single(
                 command.Options,
-                static option => option.Name == "--output");
+                static option => option.Name == "--format");
 
             Assert.Equal(expectedHelpName, outputOption.HelpName);
         }
@@ -417,7 +417,7 @@ public class CommandStructureTests
         Command command = new("test");
         new CompareLayersOptions().SetCommandOptions(command);
 
-        ParseResult result = command.Parse(["base", "target", "--output", value]);
+        ParseResult result = command.Parse(["base", "target", "--format", value]);
 
         Assert.Single(result.Errors);
         Assert.Equal(
@@ -434,7 +434,7 @@ public class CommandStructureTests
         Command command = new("test");
         new CompareFilesOptions().SetCommandOptions(command);
 
-        ParseResult result = command.Parse(["base", "target", "--output", value]);
+        ParseResult result = command.Parse(["base", "target", "--format", value]);
 
         Assert.Single(result.Errors);
         Assert.Equal(
@@ -449,7 +449,7 @@ public class CommandStructureTests
             new ReferrerInspectOptions(),
             "registry.example/repo:tag",
             "sha256:artifact",
-            "--output",
+            "--format",
             "Json");
 
         Assert.Equal("registry.example/repo:tag", options.Image);
@@ -467,7 +467,7 @@ public class CommandStructureTests
             "application/spdx+json",
             "--artifact-type",
             "application/vnd.in-toto+json",
-            "--output",
+            "--format",
             "Json");
 
         Assert.Equal("registry.example/repo:tag", options.Image);
@@ -656,13 +656,30 @@ public class CommandStructureTests
             "sha256:artifact",
             "--payload",
             "2",
-            "--output",
-            "artifact.json");
+            "--output-file",
+            "artifact.json",
+            "--force");
 
         Assert.Equal("registry.example/repo:tag", options.Image);
         Assert.Equal("sha256:artifact", options.ArtifactDigest);
         Assert.Equal("2", options.Payload);
         Assert.Equal("artifact.json", options.OutputPath);
+        Assert.True(options.ForceOutput);
+    }
+
+    [Fact]
+    public void OutputFileOptionUsesExplicitNameAndRejectsLegacyOutputName()
+    {
+        Command command = new("test");
+        new ReferrerGetOptions().SetCommandOptions(command);
+
+        ParseResult outputFile = command.Parse(
+            ["registry.example/repo:tag", "sha256:artifact", "--output-file", "artifact.bin"]);
+        ParseResult legacyOutput = command.Parse(
+            ["registry.example/repo:tag", "sha256:artifact", "--output", "json"]);
+
+        Assert.Empty(outputFile.Errors);
+        Assert.NotEmpty(legacyOutput.Errors);
     }
 
     [Fact]

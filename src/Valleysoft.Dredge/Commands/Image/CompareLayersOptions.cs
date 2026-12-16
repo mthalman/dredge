@@ -8,11 +8,14 @@ public class CompareLayersOptions : CompareOptionsBase
     private readonly Option<bool> noColorOption;
     private readonly Option<bool> historyOption;
     private readonly Option<bool> compressedSizeOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public CompareOutput OutputFormat { get; set; }
     public bool IsColorDisabled { get; set; }
     public bool IncludeHistory { get; set; }
     public bool IncludeCompressedSize { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public CompareLayersOptions()
     {
@@ -23,6 +26,7 @@ public class CompareLayersOptions : CompareOptionsBase
             ("inline", CompareOutput.Inline),
             ("json", CompareOutput.Json));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
         noColorOption = Add(new Option<bool>("--no-color") { Description = "Disables dependency on color in comparison results" });
         historyOption = Add(new Option<bool>("--history") { Description = "Include layer history as part of the comparison" });
         compressedSizeOption = Add(new Option<bool>("--compressed-size") { Description = "Show the compressed size of the layer" });
@@ -35,5 +39,6 @@ public class CompareLayersOptions : CompareOptionsBase
         IsColorDisabled = GetValue(noColorOption);
         IncludeHistory = GetValue(historyOption);
         IncludeCompressedSize = GetValue(compressedSizeOption);
+        BindOutputOptions(outputDestination);
     }
 }

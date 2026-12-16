@@ -14,6 +14,8 @@ public class GetCommand : RegistryCommandBase<GetOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination destination = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client = await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
 
             ManifestInfo manifestInfo = await client.Manifests.GetAsync(
@@ -27,7 +29,8 @@ public class GetCommand : RegistryCommandBase<GetOptions>
 
             string output = JsonHelper.Serialize(manifestInfo.Manifest);
 
-            Output.WriteLine(output);
+            destination.Writer.WriteLine(output);
+            await destination.CommitAsync(ct);
         });
     }
 }

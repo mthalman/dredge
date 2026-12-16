@@ -91,7 +91,7 @@ dredge image explore docker://myimage:dev
 Generate a self-contained HTML report instead of opening the terminal UI:
 
 ```shell
-dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --output html > aspnet-report.html
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --format html --output-file aspnet-report.html
 ```
 
 ## Common tasks

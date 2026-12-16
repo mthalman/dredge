@@ -61,14 +61,14 @@ public class WindowsDaemonCommandTests
 
         using StringWriter layers = new();
         Assert.Equal(0, await InvokeAsync(new CompareLayersCommand(registry.Object, ConsoleFor(layers)),
-            sources, Reference, Reference, "--output", "json", "--compressed-size"));
+            sources, Reference, Reference, "--format", "json", "--compressed-size"));
         JsonNode layerResult = JsonNode.Parse(layers.ToString())!;
         Assert.True(layerResult["summary"]!["areEqual"]!.GetValue<bool>());
         Assert.Null(layerResult["layerComparisons"]![0]!["base"]!["compressedSize"]);
 
         using StringWriter metadata = new();
         Assert.Equal(0, await InvokeAsync(new CompareMetadataCommand(registry.Object, ConsoleFor(metadata)),
-            sources, Reference, Reference, "--output", "json"));
+            sources, Reference, Reference, "--format", "json"));
         Assert.True(JsonNode.Parse(metadata.ToString())!["summary"]!["areEqual"]!.GetValue<bool>());
         mcr.Verify(client => client.Blobs.ExistsAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -87,7 +87,7 @@ public class WindowsDaemonCommandTests
 
         using StringWriter listing = new();
         Assert.Equal(0, await InvokeAsync(new LsCommand(registry.Object, ConsoleFor(listing), cache.Paths),
-            sources, Reference, "--recursive", "--output", "json"));
+            sources, Reference, "--recursive", "--format", "json"));
         Assert.Contains(JsonNode.Parse(listing.ToString())!.AsArray(),
             static entry => entry!["path"]!.GetValue<string>() == "hello.txt");
 

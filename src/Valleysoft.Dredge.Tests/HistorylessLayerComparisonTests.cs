@@ -63,7 +63,7 @@ public sealed class HistorylessLayerComparisonTests
         ((IProcessTerminationAware)command).ProcessTerminator = terminator;
         int invocation = await command.Parse([
             "registry://registry.test/app:before", "registry://registry.test/app:after",
-            "--output", "json", "--compressed-size", .. includeHistory ? new[] { "--history" } : []
+            "--format", "json", "--compressed-size", .. includeHistory ? new[] { "--history" } : []
         ]).InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
         Assert.Equal(0, invocation);
         client.Verify(value => value.Blobs.GetRangeAsync(It.IsAny<string>(), It.IsAny<string>(),

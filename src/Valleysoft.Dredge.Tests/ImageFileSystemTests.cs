@@ -1498,7 +1498,7 @@ public class ImageFileSystemTests : IAsyncDisposable
         LsCommand command = new TestLsCommand(factory.Object, console, cache.Paths);
 
         int exitCode = await command
-            .Parse([ImageName.ToString(), "--output", "json", "--os", "linux", "--arch", "amd64"])
+            .Parse([ImageName.ToString(), "--format", "json", "--os", "linux", "--arch", "amd64"])
             .InvokeAsync(
                 new InvocationConfiguration(),
                 TestContext.Current.CancellationToken);
@@ -1586,7 +1586,7 @@ public class ImageFileSystemTests : IAsyncDisposable
             "0",
             "--recursive",
             "--show-deleted",
-            "--output",
+            "--format",
             "json");
 
         using JsonDocument selected = JsonDocument.Parse(selectedOutput);
@@ -1609,7 +1609,7 @@ public class ImageFileSystemTests : IAsyncDisposable
             factory.Object,
             "--recursive",
             "--show-deleted",
-            "--output",
+            "--format",
             "json");
         using JsonDocument current = JsonDocument.Parse(defaultOutput);
         JsonElement[] currentEntries = [.. current.RootElement.EnumerateArray()];
@@ -1636,7 +1636,7 @@ public class ImageFileSystemTests : IAsyncDisposable
             "0",
             "--recursive",
             "--show-deleted",
-            "--output",
+            "--format",
             "json");
         using JsonDocument selectedAfterCache = JsonDocument.Parse(selectedAfterCacheOutput);
         Assert.Equal(

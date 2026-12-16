@@ -22,6 +22,8 @@ public class GetCommand : RegistryCommandBase<GetOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliBinaryOutputDestination output = CliBinaryOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, standardOutput);
             using IDockerRegistryClient client =
                 await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
             ResolvedArtifact artifact = await ArtifactHelper.ResolveAsync(
@@ -37,22 +39,8 @@ public class GetCommand : RegistryCommandBase<GetOptions>
                 payload,
                 ct);
 
-            if (Options.OutputPath is null)
-            {
-                await payloadStream.CopyToAsync(standardOutput, ct);
-                await standardOutput.FlushAsync(ct);
-            }
-            else
-            {
-                await using FileStream output = new(
-                    Options.OutputPath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 81920,
-                    useAsync: true);
-                await payloadStream.CopyToAsync(output, ct);
-            }
+            await payloadStream.CopyToAsync(output.Stream, ct);
+            await output.CommitAsync(ct);
         });
     }
 }

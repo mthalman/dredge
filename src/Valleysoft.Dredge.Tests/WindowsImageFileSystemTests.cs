@@ -382,7 +382,7 @@ public sealed class WindowsImageFileSystemTests : IAsyncDisposable
             Ansi = AnsiSupport.No, Out = new AnsiConsoleOutput(writer)
         });
         LsCommand ls = new(factory.Object, console, cache.Paths);
-        Assert.Equal(0, await ls.Parse([Name.ToString(), @"C:\app", "--output", "json"]).InvokeAsync(new(), Token));
+        Assert.Equal(0, await ls.Parse([Name.ToString(), @"C:\app", "--format", "json"]).InvokeAsync(new(), Token));
         using JsonDocument document = JsonDocument.Parse(writer.ToString());
         Assert.Equal(32u, Assert.Single(document.RootElement.EnumerateArray()).GetProperty("windows").GetProperty("attributes").GetUInt32());
         writer.GetStringBuilder().Clear();

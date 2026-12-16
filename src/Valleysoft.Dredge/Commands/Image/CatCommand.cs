@@ -28,6 +28,8 @@ public class CatCommand : RegistryCommandBase<CatOptions>
         ImageSourceReference reference = ImageSourceReference.Parse(Options.Image);
         return ExecuteCommandAsync(reference.Registry, cancellationToken, async ct =>
         {
+            await using CliBinaryOutputDestination output = CliBinaryOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, standardOutput);
             await using ResolvedImage source = await OpenImageAsync(Options.Image, Options, ct,
                 requirements: Options.Layer is null ? ImageSourceRequirements.LinuxLayerContent :
                     ImageSourceRequirements.LinuxFileSystem);
@@ -40,13 +42,8 @@ public class CatCommand : RegistryCommandBase<CatOptions>
                     source, ct, store,
                     contentPath: Options.Layer is null ? Options.Path : null,
                     maxLayerIndex: Options.Layer);
-            await CopyFileAsync(fileSystem, ct);
+            await fileSystem.CopyFileToAsync(Options.Path, output.Stream, ct);
+            await output.CommitAsync(ct);
         });
-    }
-
-    private async Task CopyFileAsync(ImageFileSystem fileSystem, CancellationToken cancellationToken)
-    {
-        await fileSystem.CopyFileToAsync(Options.Path, standardOutput, cancellationToken);
-        await standardOutput.FlushAsync(cancellationToken);
     }
 }

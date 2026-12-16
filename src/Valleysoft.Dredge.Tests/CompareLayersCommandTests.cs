@@ -778,7 +778,7 @@ public class CompareLayersCommandTests
             .Parse([
                 baseImageName.ToString(),
                 targetImageName.ToString(),
-                "--output",
+                "--format",
                 "Json",
                 "--history"])
             .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
