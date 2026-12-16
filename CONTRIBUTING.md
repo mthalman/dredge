@@ -1,123 +1,146 @@
 # Contributing
 
-Contributions are welcome. Open an issue to report a problem or submit a pull
-request with a proposed change.
+Contributions are welcome. Open an issue to report a bug or discuss a larger
+design change, or submit a pull request directly.
 
 ## Prerequisites
 
-- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- [Docker](https://docs.docker.com/get-docker/) with an available engine to run
-  the full test suite or build the container image
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (configured in [`global.json`](global.json))
+- [Docker](https://docs.docker.com/get-docker/) with a running engine to run container-backed integration tests or build the container image
+- [PowerShell](https://learn.microsoft.com/powershell/) (`pwsh`) if you want to install Playwright browsers for opt-in HTML report tests
 
 ## Build and test
 
-From the repository's `src` directory, restore dependencies, build the
-solution, and run the test suite:
+Run build and test commands from the `src/` directory:
 
 ```shell
+cd src
 dotnet restore
-dotnet build -c Release --no-restore
+dotnet build -c Release --no-restore -warnaserror
 dotnet test --no-restore -v normal -c Release
 ```
 
-The full suite starts disposable registry containers for integration tests.
-To run without Docker, replace the test command with:
+### Run fast unit tests without Docker or a browser
+
+`RegistryIntegrationTests` starts disposable registry containers through
+Testcontainers, and `HtmlReportBrowserTests` launches Chromium when opted in.
+To run the fast unit and analyzer test suites without Docker or Playwright:
 
 ```shell
 dotnet test --no-restore -v normal -c Release --filter "Category!=Integration&Category!=Browser"
 ```
 
-The HTML report browser tests require Playwright's Chromium browser. From `src`,
-install the browser once and opt in when running the tests:
+### Filter to a single test class or method
+
+Dredge uses `Microsoft.Testing.Platform` on .NET 11 (`global.json`). When
+filtering tests, always pass `--project` so unrelated test projects with zero
+matching tests do not fail the run:
 
 ```shell
-pwsh Valleysoft.Dredge.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+# Run one test class
+dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj -c Release --no-restore --filter-class Valleysoft.Dredge.Tests.CompareLayersCommandTests
+
+# Run one test method
+dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj -c Release --no-restore --filter-method Valleysoft.Dredge.Tests.CompareLayersCommandTests.DifferentImages_ExitTwo
+
+# Run the Roslyn settings source-generator test suite
+dotnet test --project Valleysoft.Dredge.Analyzers.Tests/Valleysoft.Dredge.Analyzers.Tests.csproj -c Release --no-restore
+```
+
+### Run HTML report browser tests
+
+Install Playwright's Chromium browser once from `src/`, then opt in with
+`DREDGE_HTML_BROWSER_TESTS=1`:
+
+```shell
+pwsh Valleysoft.Dredge.Tests/bin/Release/net11.0/playwright.ps1 install chromium
 dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj -c Release -e DREDGE_HTML_BROWSER_TESTS=1 --filter-class Valleysoft.Dredge.Tests.HtmlReportBrowserTests
 ```
 
-Without `DREDGE_HTML_BROWSER_TESTS=1`, those tests are skipped. The browser test
-class must check its opt-in before accessing the browser fixture.
+Without `DREDGE_HTML_BROWSER_TESTS=1`, browser tests skip automatically before
+initializing Playwright.
 
-To run one test class:
+## Project conventions
 
-```shell
-dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj --no-restore --filter-class Valleysoft.Dredge.Tests.CompareLayersCommandTests
-```
-
-To run one test by its fully qualified method name:
-
-```shell
-dotnet test --project Valleysoft.Dredge.Tests/Valleysoft.Dredge.Tests.csproj --no-restore --filter-method Valleysoft.Dredge.Tests.CompareLayersCommandTests.DifferentImages_ExitTwo
-```
+- **Target frameworks and packages:** Shipped target frameworks
+  (`DredgeTargetFrameworks` and `DredgeTargetFramework`) live in
+  `src/Directory.Build.props`. NuGet versions are managed centrally in
+  `src/Directory.Packages.props`; omit `Version` on `PackageReference` items.
+- **Native AOT compatibility:** Release binaries publish with `PublishAot=true`.
+  Register any new JSON-serialized runtime types in `DredgeJsonContext` or
+  `DockerJsonContext` rather than relying on reflection.
+- **Settings changes:** Settings classes use `[GenerateSettings]` source
+  generation. When adding or changing a setting on `AppSettings`, update both
+  the settings table and JSON schema in [`docs/settings.md`](docs/settings.md).
 
 ## Build versions
 
-[MinVer](https://github.com/adamralph/minver) derives the application and NuGet
-package versions from Git tags prefixed with `v`. A build at `v7.2.3` produces
-version `7.2.3`; commits after a release get a prerelease version. Use a checkout
-with full history and tags rather than setting `Version` manually.
+[MinVer](https://github.com/adamralph/minver) calculates application and NuGet
+versions from `v`-prefixed Git tags (`v7.2.3` produces `7.2.3`; commits after a
+tag produce a prerelease version). Clone with full history and tags rather than
+setting `Version` manually.
 
-To inspect the version after restoring dependencies, run from the repository
-root:
+To inspect the calculated version from the repository root after `dotnet restore`:
 
 ```shell
 dotnet msbuild src/Valleysoft.Dredge -nologo -target:MinVer -getProperty:Version
 ```
 
-For a local container build, pass that output as
-`--build-arg MinVerVersionOverride=<calculated-version>` with `src` as the build
-context. The Dockerfile requires this value because the context excludes Git
-metadata. The shared release automation validates the release tag and source;
-builds rely on MinVer for versioning.
+When building [`src/Dockerfile`](src/Dockerfile) locally with `src` as the
+Docker build context, pass that version with
+`--build-arg MinVerVersionOverride=<version>` because `.git` lies outside the
+build context:
+
+```shell
+docker build --build-arg MinVerVersionOverride=0.0.0-local -t dredge:local src
+```
 
 ## Label pull requests
 
-Release notes and versions come from pull request titles and labels through
-[release-automation v1.0.1][release-author-guide]. This repository uses the
-toolkit defaults without a configuration override.
+Release notes and version bumps are generated from pull request titles and
+labels using [release-automation v1.0.2][release-author-guide] with default
+configuration:
 
-Apply exactly one version label: `semver:major` for breaking changes,
-`semver:minor` for backward-compatible features, or `semver:patch` for fixes,
-documentation, dependencies, and other maintenance. Add at most one category
-label: `enhancement`, `bug`, `documentation`, or `dependencies`. Dependency
-changes that break compatibility still need `semver:major`.
+- **Version label (choose one):**
+  - `semver:major` for breaking changes (including breaking dependency updates)
+  - `semver:minor` for backward-compatible features
+  - `semver:patch` for bug fixes, documentation, dependencies, and internal maintenance
+- **Category label (at most one):** `enhancement`, `bug`, `documentation`, or `dependencies`.
+- **Excluding non-breaking changes:** Apply `skip-changelog` only when a
+  non-breaking change should be omitted from release notes. Never combine
+  `skip-changelog` with `semver:major`.
 
-Use `skip-changelog` only to intentionally exclude a non-breaking change from
-release notes. Never combine it with `semver:major`. The existing
-`breaking-change` label is not a release-automation label; it does not replace
-`semver:major` or the required migration fragment.
-
-These label-count rules are contributor conventions, not general policy
-checks. Missing version labels default to a patch bump; conflicting version
-labels select the largest bump. Review labels before merging.
+Unconfigured labels such as `breaking-change` do not trigger a major bump or
+satisfy migration policy checks. Missing version labels default to a patch
+bump, and multiple version labels pick the highest bump; verify labels before
+merging.
 
 ## Document breaking changes
 
-A PR labeled `semver:major` must add a new file directly under `.changes`,
-named `+short-kebab-slug.breaking.md`. Start with one H3 title and a brief
-introductory paragraph describing the breaking change, then include these H4
-sections in this order:
+Every PR labeled `semver:major` must add a new file directly under `.changes/`
+named `+short-kebab-slug.breaking.md`. Include one H3 title, a short summary
+paragraph, and these six H4 sections in exact order:
 
-- Previous behavior
-- New behavior
-- Type of breaking change
-- Reason for change
-- Recommended action
-- Affected APIs
+1. `#### Previous behavior`
+2. `#### New behavior`
+3. `#### Type of breaking change`
+4. `#### Reason for change`
+5. `#### Recommended action`
+6. `#### Affected APIs`
 
-Use the pinned [fragment template][fragment-template] for a complete example.
-Every section needs actionable content, not placeholders such as `TODO` or
-`N/A`. Describe affected CLI commands or behavior if there is no API change.
-Use Markdown rather than raw HTML outside code examples. Retain fragments
-after release; editing an existing fragment does not satisfy the requirement
-to add one for a new breaking change.
+Follow the pinned [fragment template][fragment-template]:
 
-Automation generates versioned guides under `docs/migrations` and maintains
-`.github/migration-guides.json`. Do not create placeholder state or edit the
-generated automation branch directly. A human must mark generated draft PRs
-ready for review to trigger CI, including after automation updates.
+- Provide concrete prose in every section rather than placeholders such as `TODO` or `N/A` (describe affected CLI commands or behavior under `Affected APIs` when no library API applies).
+- Use standard Markdown instead of raw HTML outside code fences.
+- Keep existing fragments in `.changes/` after release; a new breaking change requires a new fragment file rather than editing an older one.
 
-For publication and recovery, see [Releasing Dredge](docs/releasing.md).
+Automation compiles fragments into versioned guides under `docs/migrations/`
+and updates `.github/migration-guides.json` on the
+`automation/migration-guides` branch. Do not edit that branch or state file by
+hand. A human maintainer must mark generated draft PRs ready for review so CI
+runs.
 
-[release-author-guide]: https://github.com/mthalman/release-automation/blob/90551757fe8b061d4dff1a4cab12f10e58f07201/docs/author-guide.md
-[fragment-template]: https://github.com/mthalman/release-automation/blob/90551757fe8b061d4dff1a4cab12f10e58f07201/docs/fragment-template.md
+For maintainer release procedures, see [Releasing Dredge](docs/releasing.md).
+
+[release-author-guide]: https://github.com/mthalman/release-automation/blob/dbda9774dde7b70af4eb22be7257ee9cd17c2d6f/docs/author-guide.md
+[fragment-template]: https://github.com/mthalman/release-automation/blob/dbda9774dde7b70af4eb22be7257ee9cd17c2d6f/docs/fragment-template.md

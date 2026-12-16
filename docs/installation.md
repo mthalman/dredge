@@ -1,10 +1,12 @@
-# Install a release executable
+# Install Dredge
 
-Dredge publishes Native AOT executables for each supported platform on the
-[release page](https://github.com/mthalman/dredge/releases). These executables
-are self-contained native binaries, so they do not require .NET to be installed.
+Install Dredge as a standalone executable, as a .NET global tool, or
+as a container image.
 
 ## Choose an executable
+
+Download the release asset and matching `.sha256sum` file for your platform
+from [GitHub Releases](https://github.com/mthalman/dredge/releases):
 
 | Platform | Release asset |
 | --- | --- |
@@ -17,35 +19,32 @@ are self-contained native binaries, so they do not require .NET to be installed.
 | Linux x64 (musl, such as Alpine) | `dredge-<version>-linux-musl-x64` |
 | Linux Arm64 (musl, such as Alpine) | `dredge-<version>-linux-musl-arm64` |
 
-Each executable has a matching `.sha256sum` file.
+Replace `<version>` in the commands below with the release version number (for
+example, `7.0.0`, without a leading `v`). Debug symbol files are not published
+with release executables.
 
 ## Check platform requirements
 
-The executables support the operating system versions that
-[.NET 11 supports](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md),
-with this additional Linux requirement:
+Release executables support the OS versions listed in
+[.NET 11 supported OS versions](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md),
+plus these Linux C library and runtime library requirements:
 
-- **glibc executables** are built on Ubuntu 24.04 and are supported on glibc
-  2.39 or later. For example, use Ubuntu 24.04, Debian 13, RHEL 10, or later.
-  Run `ldd --version` to check the installed glibc version.
-- **musl executables** are built on Alpine Linux and run on musl-based
+- **Linux glibc builds** are compiled on Ubuntu 24.04 and require **glibc 2.39
+  or later** (such as Ubuntu 24.04+, Debian 13+, or RHEL 10+). Check your
+  installed version with `ldd --version`. Older glibc distributions are
+  unsupported; use the [.NET global tool](#install-as-a-net-global-tool) or
+  [container image](#run-as-a-container) instead.
+- **Linux musl builds** are compiled on Alpine Linux for musl-based
   distributions.
-
-Older glibc distributions are unsupported even if a particular build starts
-with their installed library versions. On those distributions, use the
-[.NET tool](../README.md#net-global-tool) or the
-[container image](../README.md#container) instead.
-
-Linux executables load these system libraries at run time:
-
-- OpenSSL (`libssl`) and CA certificates, for HTTPS connections to registries.
-- ICU (`libicu` on most distributions, `icu-libs` on Alpine), for globalization.
-  If ICU is unavailable, set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
+- **Linux runtime libraries:** Both Linux variants load OpenSSL (`libssl`) and
+  system CA certificates for HTTPS registry requests, plus ICU (`libicu` on
+  glibc distributions, `icu-libs` on Alpine) for globalization. If ICU is not
+  installed, set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 
 ## Verify the download
 
-Download the executable and its `.sha256sum` file to the same directory, then
-verify the checksum.
+Save the binary and its `.sha256sum` file in the same directory, then verify
+the SHA-256 checksum before making the file executable.
 
 On Linux:
 
@@ -59,8 +58,7 @@ On macOS:
 shasum -a 256 --check dredge-<version>-osx-arm64.sha256sum
 ```
 
-On Windows PowerShell, compare the computed hash with the first value in the
-checksum file:
+On Windows PowerShell, confirm that both commands print the same lowercase hash:
 
 ```powershell
 (Get-FileHash .\dredge-<version>-win-x64.exe -Algorithm SHA256).Hash.ToLower()
@@ -69,34 +67,69 @@ checksum file:
 
 ## Install the executable
 
-Rename the executable to `dredge` (or `dredge.exe` on Windows) and move it to
-a directory on your `PATH`.
+1. Rename the verified file to `dredge` (`dredge.exe` on Windows) and move it
+   to a directory on your `PATH`.
+2. On Linux and macOS, mark the binary executable:
 
-On Linux and macOS, make the file executable:
+   ```shell
+   chmod +x dredge
+   ```
+
+3. On macOS, if you downloaded the binary in a browser, Gatekeeper blocks
+   unsigned binaries because release assets are not signed with an Apple
+   Developer ID or notarized. After verifying the SHA-256 checksum, clear the
+   quarantine attribute:
+
+   ```shell
+   xattr -d com.apple.quarantine dredge
+   ```
+
+4. Verify the installation:
+
+   ```shell
+   dredge --version
+   ```
+
+## Install as a .NET global tool
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then run:
 
 ```shell
-chmod +x dredge
+dotnet tool install -g Valleysoft.Dredge
 ```
 
-The macOS executables are not signed with an Apple Developer ID or notarized.
-If you download one with a browser, macOS can block it from running. After you
-verify the checksum, remove the quarantine attribute:
+To update an existing installation to the latest version:
 
 ```shell
-xattr -d com.apple.quarantine dredge
+dotnet tool update -g Valleysoft.Dredge
 ```
 
-Debug symbol files are not published with the release executables.
+## Run as a container
+
+Pull and run the multi-architecture image published to GitHub Container
+Registry:
+
+```shell
+docker run --rm ghcr.io/mthalman/dredge --help
+```
+
+Pass `-it` when running [`dredge image explore`](image-explorer.md) so the
+terminal UI receives keyboard input and terminal size events:
+
+```shell
+docker run --rm -it ghcr.io/mthalman/dredge image explore mcr.microsoft.com/dotnet/runtime:10.0
+```
 
 ## Access Docker Engine images
 
-Dredge accesses Docker Engine directly; the Docker CLI is
-not required. Configure a supported daemon endpoint or Docker context and grant
-the Dredge process permission to connect. See
-[Docker connections](commands/images.md#docker-connections).
+To inspect `docker://` images, Dredge connects directly to the Docker Engine
+API socket, pipe, or HTTP endpoint; the `docker` CLI is not needed. Ensure the
+user running `dredge` has permission to access that endpoint. See
+[Docker connections](image-sources.md#docker-connections).
 
-When running Dredge in a Linux container, the host Docker socket is not available
-automatically. For a local Unix-socket engine, explicitly mount its socket:
+When running Dredge inside a Linux container, bind-mount the host Unix socket
+and add the socket's group ID so the non-root container user can connect:
 
 ```shell
 docker run --rm -it \

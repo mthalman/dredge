@@ -2,68 +2,15 @@
 
 # Dredge
 
-Dredge is a .NET command-line tool for exploring container images and interacting
-with container registries through the HTTP APIs defined by the
+Dredge is a command-line tool and terminal UI for inspecting container images,
+comparing tags, and calling container registry HTTP APIs defined by the
 [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec).
+It is built for developers, platform engineers, and CI pipelines that need to
+inspect layers, files, packages, manifests, tags, and OCI referrers.
 
-## Explore images in your terminal
-
-See what is inside an image, which layer put it there, and where space is wasted.
-Dredge's full-screen explorer brings layers, files, packages, and comparisons
-together in one keyboard- and mouse-driven view.
-
-![Dredge exploring an ASP.NET image, with layers on the left and the selected layer's file tree on the right](docs/images/image-explorer.png)
-
-```console
-dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0
-```
-
-Explore a locally built image without pushing it to a registry:
-
-```console
-dredge image explore docker://myimage:dev
-```
-
-Use `docker://` for Docker Engine images and `registry://` or no prefix for
-registry images. See
-[image sources and connections](docs/commands/images.md#image-sources).
-
-- **Follow changes through layers.** Browse each layer or the cumulative
-  filesystem, search paths, and inspect file history with text previews and diffs.
-- **Find wasted space.** Use efficiency insights to locate files replaced or
-  deleted by later layers but still shipped in the image.
-- **Compare images and packages.** Compare another tag's filesystem and package
-  inventory, then drill into changed files.
-
-See the [explorer guide](docs/commands/images.md#explore).
-
-## Features
-
-- Query raw JSON data for [manifests](docs/commands/manifests.md),
-  [tags](docs/commands/tags.md), [repositories](docs/commands/repositories.md),
-  and [referrers](docs/commands/referrers.md).
-- Delete [tags](docs/commands/tags.md#delete) or
-  [manifests](docs/commands/manifests.md#delete) from registries that support deletion.
-- Inspect and retrieve OCI artifacts or check for required artifact types in CI.
-- Inspect an image's [configuration](docs/commands/images.md#inspect) and
-  [operating system information](docs/commands/images.md#os).
-- [Explore an image interactively](docs/commands/images.md#explore):
-  walk its layers, find wasted space, and compare it with another tag.
-- Browse, read, and selectively [extract files from
-  images](docs/commands/images.md#ls) with layer provenance.
-  See [Windows filesystem limitations](docs/commands/images.md#windows-filesystem-support).
-- [Compare effective image facts headlessly](docs/commands/images.md#compare-semantic):
-  filesystem, scoped packages, configuration, layers, and sizes, with versioned
-  JSON and explicit incomplete coverage. Or compare [layers](docs/commands/images.md#compare-layers) or
-  [files](docs/commands/images.md#compare-files) between images.
-- [Generate a Dockerfile](docs/commands/images.md#dockerfile) from an image.
-- [Save image layers](docs/commands/images.md#save-layers) as a merged
-  filesystem or as separate directories.
-- Select a platform from a multi-platform image through
-  [platform resolution](docs/platform-resolution.md).
-
-See the [Dredge documentation](docs/README.md) for the complete command
-reference and configuration guides.
+Registry commands talk directly to the registry HTTP API without a local
+container runtime. Prefix an image reference with `docker://` to inspect images
+stored in a local or remote Docker Engine.
 
 ## Install Dredge
 
@@ -71,42 +18,117 @@ Choose one installation method.
 
 ### Release executable
 
-Download from the [release page](https://github.com/mthalman/dredge/releases).
-Select the executable for your operating system and architecture.
+Download the standalone binary for your OS and architecture from
+[GitHub Releases](https://github.com/mthalman/dredge/releases). Release
+executables do not require .NET. Linux glibc builds require glibc 2.39 or later;
+Alpine and other musl distributions use the `linux-musl-*` assets.
 
-Release executables are Native AOT builds and do not require .NET. Linux glibc
-executables are supported on glibc 2.39 or later. See
-[Install a release executable](docs/installation.md) for platform requirements
-and checksum verification.
+See [Install Dredge](docs/installation.md) for asset names, SHA-256
+verification, and macOS quarantine removal.
+
+### .NET global tool
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), then run:
+
+```shell
+dotnet tool install -g Valleysoft.Dredge
+```
 
 ### Container
+
+Run Dredge directly from GitHub Container Registry:
 
 ```shell
 docker run --rm ghcr.io/mthalman/dredge --help
 ```
 
-When following command examples, replace `dredge` with
-`docker run --rm ghcr.io/mthalman/dredge`. Add `-it` to `docker run` when using
-the interactive explorer.
+Replace `dredge` in command examples with `docker run --rm ghcr.io/mthalman/dredge`.
+Add `-it` for interactive commands such as `image explore`. To inspect host
+`docker://` images from inside the container, see
+[Access Docker Engine images](docs/installation.md#access-docker-engine-images).
 
-### .NET global tool
+## Quickstart
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-before installing or updating the tool.
+### Query a registry
 
-```console
-dotnet tool install -g Valleysoft.Dredge
+Resolve the platform-specific manifest digest of a public multi-architecture
+image without pulling its layers:
+
+```shell
+dredge manifest resolve mcr.microsoft.com/dotnet/runtime:10.0 --os linux --arch amd64
 ```
 
-## Query a registry
+Example output:
 
-Query the manifest digest of a public image:
-
-```console
-dredge manifest digest alpine:latest
-sha256:...
+```text
+mcr.microsoft.com/dotnet/runtime@sha256:7b8f0d8a9f5d7c6e4b3a2f1e0d9c8b7a6f5e4d3c2b1a0987654321fedcba9876
 ```
 
-If the registry requires credentials, see
-[Authenticate to a registry](docs/authentication.md).
+Inspect OS release metadata from the image's filesystem:
+
+```shell
+dredge image os mcr.microsoft.com/dotnet/runtime:10.0 --os linux --arch amd64
+```
+
+### Explore an image in your terminal
+
+Open the full-screen terminal explorer to inspect layers, cumulative files, file
+history diffs, installed packages, wasted space, and tag-to-tag comparisons:
+
+```shell
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0
+```
+
+![Dredge exploring an ASP.NET image, showing layers on the left and the selected layer's file tree on the right](docs/images/image-explorer.png)
+
+Inspect a locally built Docker Engine image before pushing it:
+
+```shell
+dredge image explore docker://myimage:dev
+```
+
+Generate a self-contained HTML report instead of opening the terminal UI:
+
+```shell
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --output html > aspnet-report.html
+```
+
+## Common tasks
+
+- [Explore layers, packages, wasted space, and HTML reports](docs/image-explorer.md)
+- [Compare two images semantically, by layer, or in a diff tool](docs/comparing-images.md)
+- [Browse, read, or extract files from an image](docs/commands/images.md#ls)
+- [Authenticate with private registries](docs/authentication.md)
+- [Reference registry and Docker Engine images](docs/image-sources.md)
+- [Select a platform from multi-architecture images](docs/platform-resolution.md)
+- [Query and delete manifests, tags, and OCI referrers](docs/README.md#command-reference)
+- [Configure defaults, external tools, and the layer cache](docs/settings.md)
+
+## Important behavior
+
+- **Image source prefixes:** Unprefixed references and `registry://` target
+  container registries (`mcr.microsoft.com/dotnet/runtime:10.0`,
+  `localhost:5000/app:dev`, or `alpine:latest`, which defaults to Docker Hub).
+  Use `docker://` on `dredge image` commands to inspect Docker Engine images
+  (`docker://myimage:dev` or `docker://sha256:<id>`). See
+  [Image sources and Docker Engine](docs/image-sources.md).
+- **Multi-architecture tags:** Non-interactive commands require a manifest list
+  to match a single image. Pass `--os`, `--arch`, or `--os-version`, or save
+  defaults in [`platform.*` settings](docs/platform-resolution.md).
+  `image explore` prompts you to choose when multiple platforms match.
+- **Deletion safety:** `tag delete` and `manifest delete` prompt for
+  confirmation in interactive terminals and require `--yes` when standard input
+  is redirected.
+- **Comparison exit codes:** `image compare semantic`, `image compare layers`,
+  and `referrer check` exit with `2` when differences or missing artifact types
+  are found, and `1` on execution errors or incomplete semantic coverage. See
+  [Exit codes](docs/exit-codes.md).
+
+## Documentation, contributing, and license
+
+- [Documentation index](docs/README.md)
+- [Upgrade and migration guides](docs/migrations/README.md)
+- [Issue tracker](https://github.com/mthalman/dredge/issues)
+- [Contributing guide](CONTRIBUTING.md)
+- [MIT License](LICENSE)

@@ -1,84 +1,88 @@
 # Tag commands
 
-| Sub-command | Description |
-|-------------|-------------|
-| [`list`](#list) | List the tags in a repository |
-| [`delete`](#delete) | Delete a tag without deleting its manifest |
+List and delete tags in a container registry repository.
+
+| Subcommand | Description |
+| --- | --- |
+| [`list`](#list) | List tags in a repository |
+| [`delete`](#delete) | Delete a single tag association without deleting its manifest |
 
 ## List
 
-Returns the tags associated with the specified repository.
+Lists tags in `<repository>`. Pass a repository reference only (such as
+`ubuntu` or `mcr.microsoft.com/dotnet/runtime`); `:tag` and `@digest`
+qualifiers are rejected.
 
-```console
+```shell
 dredge tag list <repository> [--limit <count>] [--output <json|text>]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--limit` | Return at most this many tags; must be greater than zero |
-| `--output` | Output format: `json` (default) or `text` |
+| --- | --- |
+| `--limit <count>` | Collect at most `<count>` tags (`> 0`) before sorting and printing |
+| `--output <json\|text>` | Output format: `json` array (default) or newline-delimited `text` |
 
-Without `--limit`, Dredge retrieves all result pages. With `--limit <count>`,
-Dredge returns the first `<count>` tags provided by the registry, then sorts
-those tags before writing them. Dredge stops requesting pages once it has
-collected the requested number of tags. The command does not return a
-continuation value for retrieving later tags. Text output writes one tag per
-line.
+By default, Dredge lists all tags. `--limit <count>` restricts the results to
+at most that many tags, sorted for display.
 
 Example:
 
-```console
-dredge tag list ubuntu
+```shell
+dredge tag list ubuntu --limit 5
+```
+
+Output:
+
+```json
 [
   "10.04",
   "12.04",
   "12.04.5",
   "12.10",
-  "13.04",
---- <cut> ---
-  "zesty-20170703",
-  "zesty-20170913",
-  "zesty-20170915",
-  "zesty-20171114",
-  "zesty-20171122"
+  "13.04"
 ]
 ```
 
 ## Delete
 
-Deletes one tag association. The referenced manifest (including a manifest list
-or OCI image index), its child manifests, layers, and other tags remain.
-To delete the manifest and all tags pointing to it instead, use
-[`manifest delete`](manifests.md#delete).
+Deletes one tag association while leaving the referenced manifest (or manifest
+list), child manifests, blobs, and other tags intact. To delete the manifest
+and every tag pointing to it, use [`dredge manifest delete`](manifests.md#delete).
 
-The registry must support tag deletion and your credentials must have delete
-permission. Tag deletion is optional in the OCI Distribution specification.
-Dredge reports unsupported or disabled deletion as an error and **never falls
-back to deleting the manifest**. See [authentication](../authentication.md#deletion-permissions).
+Tag deletion is optional in the OCI Distribution Specification. Your registry
+must support tag deletion and grant delete permission to your credentials.
+Dredge reports unsupported or disabled tag deletion as an error and **never
+falls back to deleting the manifest**. See
+[Deletion permissions](../authentication.md#deletion-permissions).
 
-```console
-dredge tag delete <image>:<tag> [--yes]
+```shell
+dredge tag delete <image>:<tag> [--yes|-y]
 ```
 
 | Option | Description |
-|--------|-------------|
-| `--yes`, `-y` | Skip confirmation; required when standard input is redirected |
+| --- | --- |
+| `--yes`, `-y` | Skip the interactive confirmation prompt; required when `stdin` is redirected |
 
-An explicit tag is required, including `:latest` when that is the intended tag.
-A bare repository name or digest is rejected.
+Keep these rules in mind:
 
-Without `--yes`, Dredge displays the tag and asks for confirmation on stderr.
-Press `y` to confirm, or `n` or Enter to cancel; the default is No.
-Canceled operations return a nonzero exit code. For scripts and redirected
-stdin, pass `--yes`; piped confirmation is not accepted.
-`--yes` does not ignore missing tags, unsupported deletion, or permission errors.
+- **Explicit `:tag` required:** Include `:latest` explicitly when deleting
+  `latest`. Bare repository names and `@digest` references are rejected.
+- **Interactive confirmation:** Without `--yes`, Dredge prints the target tag
+  to `stderr` and prompts `[y/N]` (default `No`). Declining exits with `1`.
+- **Non-interactive execution:** Pass `--yes` in scripts or when `stdin` is
+  redirected; piped confirmation is not accepted.
+- **Storage cleanup:** Removing a tag does not immediately reclaim storage;
+  registries remove unreferenced blobs according to their own retention and
+  garbage-collection policies.
 
-Example (deletes immediately without prompting):
+Example:
 
-```console
+```shell
 dredge tag delete registry.example.com/team/app:old --yes
-Deleted tag 'registry.example.com/team/app:old'.
 ```
 
-Deleting a tag does not itself reclaim storage. Registry retention policies
-and garbage collection determine when unreferenced content is removed.
+Output:
+
+```text
+Deleted tag 'registry.example.com/team/app:old'.
+```
