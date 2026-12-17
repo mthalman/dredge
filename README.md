@@ -1,4 +1,4 @@
-<img src="dredge-logo.svg" width="250" alt="Dredge">
+![Dredge: Dig deeper into container images. A dredger uses a blue crane to lift a layer from a stack of three.](docs/images/dredge-hero.png)
 
 # Dredge
 
