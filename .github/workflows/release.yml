@@ -205,6 +205,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [prepare, verify-exes]
     if: needs.prepare.outputs.already-published != 'true'
+    environment: nuget.org
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: src
@@ -227,11 +231,18 @@ jobs:
 
       - name: Pack
         run: dotnet pack -c Release Valleysoft.Dredge -p:IsPack=true
-      
+
+      # Exchanges the GitHub OIDC token for a short-lived key via nuget.org Trusted Publishing.
+      - name: NuGet login
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: thalman
+
       - name: Publish Package
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_ORG_API_KEY }}
-        run: dotnet nuget push "Valleysoft.Dredge/bin/Release/*.nupkg" -k "$NUGET_API_KEY" -s https://nuget.org
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "Valleysoft.Dredge/bin/Release/*.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json
 
   docker:
     uses: ./.github/workflows/docker-publish.yml
