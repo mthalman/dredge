@@ -24,6 +24,17 @@
         "_IMAGE: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the WinGet Create release tag and executable checksum together",
+      "managerFilePatterns": [".github/workflows/release.yml"],
+      "matchStrings": [
+        "WINGET_CREATE_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+\\.\\d+)\\r?\\n[ \\t]+WINGET_CREATE_SHA256: '(?<currentDigest>[a-f0-9]{64})'"
+      ],
+      "depNameTemplate": "microsoft/winget-create",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
     }
   ]
 }
