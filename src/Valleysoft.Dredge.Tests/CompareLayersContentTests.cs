@@ -129,7 +129,7 @@ public sealed class CompareLayersContentTests : IDisposable
         using StringWriter output = new();
         CompareLayersCommand command = Command(sources, output);
 
-        Assert.Equal(0, await command.Parse(["registry.test/image", "registry.test/image", "--output", "json"])
+        Assert.Equal(0, await command.Parse(["registry.test/image", "registry.test/image", "--format", "json"])
             .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken));
 
         Assert.True(JsonNode.Parse(output.ToString())!["summary"]!["areEqual"]!.GetValue<bool>());
@@ -172,7 +172,7 @@ public sealed class CompareLayersContentTests : IDisposable
         string[] operands = registryFirst
             ? ["registry.test/image", "docker://image:dev"]
             : ["docker://image:dev", "registry.test/image"];
-        return command.Parse([.. operands, "--output", "json"])
+        return command.Parse([.. operands, "--format", "json"])
             .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
     }
 

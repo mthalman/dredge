@@ -42,7 +42,19 @@ options, output formats, and exit codes.
 - [`dredge settings`](commands/settings.md): read, update, and open persistent
   settings, or clear the layer cache.
 - [Exit codes and error output](exit-codes.md): interpret exit codes (`0`, `1`,
-  `2`) and `--output json` structured errors on `stderr`.
+  `2`) and `--format json` structured errors on `stderr`.
+
+### Save command output
+
+Use `--format` to choose a representation when a command offers more than one,
+and `--output-file <path>` to save a single result where that option is listed.
+Omit `--output-file` or pass `--output-file -` to write the result to standard
+output. Dredge writes to a temporary file first and replaces an existing
+destination only if you pass `--force`.
+
+The terminal image explorer and `image compare files` do not take a file
+destination. `image extract` and `image save-layers` take a positional
+destination instead.
 
 ## Upgrade and maintain
 

@@ -6,9 +6,12 @@ public class CompareMetadataOptions : CompareOptionsBase
 {
     private readonly CliOutputOption<CompareOutput> outputOption;
     private readonly Option<bool> noColorOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public CompareOutput OutputFormat { get; set; }
     public bool IsColorDisabled { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public CompareMetadataOptions()
     {
@@ -19,6 +22,7 @@ public class CompareMetadataOptions : CompareOptionsBase
             ("inline", CompareOutput.Inline),
             ("json", CompareOutput.Json));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
         noColorOption = Add(new Option<bool>("--no-color")
         {
             Description = "Disables dependency on color in comparison results"

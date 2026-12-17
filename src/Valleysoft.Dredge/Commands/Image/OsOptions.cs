@@ -5,12 +5,16 @@ namespace Valleysoft.Dredge.Commands.Image;
 public class OsOptions : ImageOptionsBase
 {
     private readonly Argument<string> imageArg;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Image { get; set; } = string.Empty;
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public OsOptions()
     {
         imageArg = Add(ImageReferenceArgument.CreateImageSource("image"));
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()

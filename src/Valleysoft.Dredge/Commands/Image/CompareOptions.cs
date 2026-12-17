@@ -13,6 +13,7 @@ public sealed class CompareOptions : CompareOptionsBase
     private readonly Option<bool> timestamps;
     private readonly Option<int> limit;
     private readonly Option<bool> noColor;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public SemanticCompareOutput OutputFormat { get; set; }
     public string[] Scopes { get; set; } = AllScopes;
@@ -20,12 +21,15 @@ public sealed class CompareOptions : CompareOptionsBase
     public bool IncludeTimestamps { get; set; }
     public int Limit { get; set; } = 100;
     public bool IsColorDisabled { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public CompareOptions()
     {
         output = new("Output format", SemanticCompareOutput.Text,
             ("text", SemanticCompareOutput.Text), ("json", SemanticCompareOutput.Json));
         Add(output.Option);
+        outputDestination = AddOutputOptions();
         scopes = Add(new Option<string[]>("--scope")
         {
             Description = "Select files, packages, config, layers, or sizes (repeatable; default all)",

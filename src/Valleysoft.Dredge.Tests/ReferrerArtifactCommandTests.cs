@@ -703,7 +703,7 @@ public class ReferrerArtifactCommandTests
                 payload.Digest,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MemoryStream(content));
-        string path = Path.GetTempFileName();
+        string path = Path.Combine(Path.GetTempPath(), $"dredge-payload-{Guid.NewGuid():N}");
 
         try
         {

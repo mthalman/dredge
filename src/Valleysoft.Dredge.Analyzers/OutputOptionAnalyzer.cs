@@ -42,8 +42,8 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
             optionType.ContainingNamespace.ToDisplayString() == "System.CommandLine" &&
             optionType.TypeArguments.Length == 1 &&
             creation.Arguments.Any(argument =>
-                ContainsOutputName(argument.Value));
-        bool bypassesTypedOutputOption = optionType.Name == "JsonOutputOption" &&
+                ContainsCliOutputName(argument.Value));
+        bool bypassesTypedOutputOption = optionType.Name == "CliOutputFormatOption" &&
             optionType.ContainingNamespace.ToDisplayString() == "Valleysoft.Dredge.Commands" &&
             !IsInsideCliOutputOption(creation.Syntax);
         if (!isRawOutputOption && !bypassesTypedOutputOption)
@@ -53,7 +53,7 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
 
         Location location = isRawOutputOption
             ? creation.Arguments.First(static argument =>
-                ContainsOutputName(argument.Value))
+                ContainsCliOutputName(argument.Value))
                 .Syntax.GetLocation()
             : creation.Syntax.GetLocation();
         context.ReportDiagnostic(Diagnostic.Create(
@@ -81,7 +81,7 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
         }
 
         ArgumentSyntax? outputArgument = initializer.ArgumentList.Arguments.FirstOrDefault(
-            argument => ContainsOutputName(
+            argument => ContainsCliOutputName(
                 context.SemanticModel.GetOperation(argument.Expression, context.CancellationToken)!));
         if (outputArgument is null ||
             IsSharedOutputOption(initializer))
@@ -115,7 +115,7 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
         }
 
         ArgumentSyntax? outputArgument = invocation.ArgumentList.Arguments.FirstOrDefault(
-            argument => ContainsOutputName(
+            argument => ContainsCliOutputName(
                 context.SemanticModel.GetOperation(argument.Expression, context.CancellationToken)!));
         if (outputArgument is null)
         {
@@ -147,7 +147,7 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
             .OfType<ExpressionSyntax>()
             .FirstOrDefault(expression =>
                 context.SemanticModel.GetConstantValue(expression, context.CancellationToken) is
-                    { HasValue: true, Value: "--output" });
+                    { HasValue: true, Value: "--output" or "--output-file" or "--format" });
         if (outputName is null)
         {
             return;
@@ -158,13 +158,13 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
             outputName.GetLocation()));
     }
 
-    private static bool ContainsOutputName(IOperation operation)
+    private static bool ContainsCliOutputName(IOperation operation)
     {
         Stack<IOperation> operations = new();
         operations.Push(operation);
         while (operations.TryPop(out IOperation? current))
         {
-            if (current.ConstantValue is { HasValue: true, Value: "--output" })
+            if (current.ConstantValue is { HasValue: true, Value: "--output" or "--output-file" or "--format" })
             {
                 return true;
             }
@@ -192,7 +192,7 @@ public sealed class OutputOptionAnalyzer : DiagnosticAnalyzer
             .OfType<BaseNamespaceDeclarationSyntax>()
             .FirstOrDefault()?.Name.ToString();
         return namespaceName == "Valleysoft.Dredge.Commands" &&
-            declaration.Identifier.ValueText is "JsonOutputOption" or "CliOutputPathOption";
+            declaration.Identifier.ValueText is "CliOutputFormatOption" or "CliOutputPathOption";
     }
 
     private static bool IsInsideCliOutputOption(SyntaxNode syntax)

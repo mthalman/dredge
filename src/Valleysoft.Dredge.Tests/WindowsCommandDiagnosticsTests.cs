@@ -49,7 +49,7 @@ public sealed class WindowsCommandDiagnosticsTests : IAsyncDisposable
                 Ansi = AnsiSupport.No, Out = new AnsiConsoleOutput(output)
             });
             TestLsCommand command = new(factory.Object, console, cache.Paths, error);
-            List<string> args = [Name.ToString(), path, "--output", "json"];
+            List<string> args = [Name.ToString(), path, "--format", "json"];
             if (recursive)
             {
                 args.Add("--recursive");
@@ -101,7 +101,7 @@ public sealed class WindowsCommandDiagnosticsTests : IAsyncDisposable
                 Ansi = AnsiSupport.No, Out = new AnsiConsoleOutput(output)
             });
             TestLsCommand command = new(factory.Object, console, cache.Paths, error);
-            Assert.Equal(0, await command.Parse([Name.ToString(), "value", "--output", format]).InvokeAsync(new(), Token));
+            Assert.Equal(0, await command.Parse([Name.ToString(), "value", "--format", format]).InvokeAsync(new(), Token));
             Assert.Equal($"Warning: value: Unsupported Windows metadata '{escapedKey}'.{Environment.NewLine}", error.ToString());
             if (format == "json")
             {

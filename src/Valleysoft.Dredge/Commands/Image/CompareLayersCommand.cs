@@ -40,16 +40,20 @@ public class CompareLayersCommand : RegistryCommandBase<CompareLayersOptions>
         bool areEqual = true;
         await ExecuteCommandAsync(registry: null, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
+            IAnsiConsole outputConsole = output.CreateConsole(ansiConsole);
             CompareLayersResult result = await GetCompareLayersResult(ct);
             if (Options.OutputFormat == CompareOutput.Json)
             {
-                ansiConsole.Profile.Out.Writer.WriteLine(
+                output.Writer.WriteLine(
                     JsonHelper.Serialize(result));
             }
             else
             {
-                ansiConsole.Write(GetOutput(result));
+                outputConsole.Write(GetOutput(result, outputConsole));
             }
+            await output.CommitAsync(ct);
 
             areEqual = result.Summary.AreEqual;
         });
@@ -66,12 +70,13 @@ public class CompareLayersCommand : RegistryCommandBase<CompareLayersOptions>
         return GetOutput(result);
     }
 
-    private IRenderable GetOutput(CompareLayersResult result)
+    private IRenderable GetOutput(CompareLayersResult result, IAnsiConsole? outputConsole = null)
     {
+        outputConsole ??= ansiConsole;
         bool isColorDisabled =
             Options.IsColorDisabled ||
-            !ansiConsole.Profile.Capabilities.Ansi ||
-            ansiConsole.Profile.Capabilities.ColorSystem == ColorSystem.NoColors;
+            !outputConsole.Profile.Capabilities.Ansi ||
+            outputConsole.Profile.Capabilities.ColorSystem == ColorSystem.NoColors;
         return CompareLayersRenderer.GetOutput(Options, result, isColorDisabled);
     }
 

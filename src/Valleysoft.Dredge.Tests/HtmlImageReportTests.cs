@@ -23,9 +23,9 @@ public sealed class HtmlImageReportTests
     public void ExploreOutputOptionsPreserveTuiAndValidateHtml()
     {
         Assert.Equal(ExploreOutput.Tui, Parse("docker://app:base").OutputFormat);
-        Assert.Equal(ExploreOutput.Html, Parse("docker://app:base", "--output", "HTML").OutputFormat);
+        Assert.Equal(ExploreOutput.Html, Parse("docker://app:base", "--format", "HTML").OutputFormat);
         ExploreCommand command = new(Mock.Of<IDockerRegistryClientFactory>());
-        Assert.NotEmpty(command.Parse(["docker://app:base", "--output", "xml"]).Errors);
+        Assert.NotEmpty(command.Parse(["docker://app:base", "--format", "xml"]).Errors);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class HtmlImageReportTests
         byte[] targetLayer = Tar(("app/.wh.removed", ""), ("app/value", "target"), ("app/new", "new"));
         Sources sources = new(common, baselineLayer, targetLayer);
         await using LayerCacheTestContext cache = new();
-        ExploreOptions options = Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target", "--layer", "1");
+        ExploreOptions options = Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target", "--layer", "1");
         using StringWriter errors = new();
 
         string html = await HtmlImageReport.CreateAsync(
@@ -111,7 +111,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
 
         JsonNode folder = data["pathSizes"]!.AsArray().Single(item => item!["path"]!.GetValue<string>() == "app")!;
@@ -149,7 +149,7 @@ public sealed class HtmlImageReportTests
                 ("node_modules/probe/package.json", """{"name":"ς-unicodepkg","version":"1"}""")),
             Tar(("app/edit", "target"), ("app/target", "added"),
                 ("node_modules/probe/package.json", """{"name":"ς-unicodepkg","version":"2"}""")));
-        ExploreOptions options = Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target");
+        ExploreOptions options = Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target");
         IDockerRegistryClientFactory registry = Mock.Of<IDockerRegistryClientFactory>();
         await using LayerCacheTestContext cache = new();
         string html = await HtmlImageReport.CreateAsync(sources, registry, options, TextWriter.Null, token, cache.Store);
@@ -198,7 +198,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
 
         JsonArray sizes = data["pathSizes"]!.AsArray();
@@ -226,7 +226,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
 
         JsonNode item = data["pathSizes"]!.AsArray()
@@ -241,7 +241,7 @@ public sealed class HtmlImageReportTests
         Sources sources = new(Tar(("item", "12345")), Tar(("item/new", "123")), Tar());
         await using LayerCacheTestContext cache = new();
         JsonNode image = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store))["images"]![0]!;
 
         JsonArray changes = image["layers"]![1]!["changes"]!.AsArray();
@@ -269,7 +269,7 @@ public sealed class HtmlImageReportTests
         Sources sources = new(Layer("before"), Layer("after"));
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store));
         JsonNode image = data["images"]![0]!;
         JsonNode changed = image["fileTreeSummaries"]!.AsArray().Single(item =>
@@ -310,7 +310,7 @@ public sealed class HtmlImageReportTests
 
         string html = await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store);
 
         JsonNode data = Data(html);
@@ -362,7 +362,7 @@ public sealed class HtmlImageReportTests
 
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
         foreach (JsonNode? image in data["images"]!.AsArray())
         {
@@ -387,7 +387,7 @@ public sealed class HtmlImageReportTests
         RecordingProcessTerminator terminator = new();
         ((IProcessTerminationAware)command).ProcessTerminator = terminator;
 
-        int exitCode = await command.Parse(["docker://app:base", "--output", "html"])
+        int exitCode = await command.Parse(["docker://app:base", "--format", "html"])
             .InvokeAsync(new InvocationConfiguration(), Token);
 
         Assert.Equal(0, exitCode);
@@ -408,7 +408,7 @@ public sealed class HtmlImageReportTests
         RecordingProcessTerminator terminator = new();
         ((IProcessTerminationAware)command).ProcessTerminator = terminator;
 
-        await command.Parse(["docker://app:base", "--output", "html", "--layer", "0"])
+        await command.Parse(["docker://app:base", "--format", "html", "--layer", "0"])
             .InvokeAsync(new InvocationConfiguration(), Token);
 
         Assert.Equal(1, terminator.ExitCode);
@@ -468,7 +468,7 @@ public sealed class HtmlImageReportTests
             .ReturnsAsync(client.Object);
         string baseline = baseDaemon ? "docker://app:base" : "registry.test/app:base";
         string target = targetDaemon ? "docker://app:target" : "registry.test/app:target";
-        ExploreOptions options = Parse(baseline, "--output", "html", "--compare", target);
+        ExploreOptions options = Parse(baseline, "--format", "html", "--compare", target);
         await using LayerCacheTestContext cache = new();
 
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
@@ -502,7 +502,7 @@ public sealed class HtmlImageReportTests
         Sources sources = new();
         await using LayerCacheTestContext cache = new();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, new CancellationToken(canceled: true), cache.Store));
         Assert.Equal(0, sources.Disposals);
     }
@@ -514,7 +514,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
         await Assert.ThrowsAsync<IOException>(() => HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
         Assert.Equal(1, sources.Disposals);
     }
@@ -536,7 +536,7 @@ public sealed class HtmlImageReportTests
         Mock<IDockerRegistryClientFactory> registry = new();
         registry.Setup(value => value.GetClientAsync("registry.test", It.IsAny<CancellationToken>()))
             .ReturnsAsync(client.Object);
-        ExploreOptions options = Parse("registry.test/app", "--output", "html");
+        ExploreOptions options = Parse("registry.test/app", "--format", "html");
         options.UsePlatformDefaults = false;
         await using LayerCacheTestContext cache = new();
 
@@ -552,7 +552,7 @@ public sealed class HtmlImageReportTests
         Sources sources = new() { Os = "windows" };
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store));
 
         Assert.Contains(data["images"]![0]!["warnings"]!.AsArray(), warning =>
@@ -569,7 +569,7 @@ public sealed class HtmlImageReportTests
             Tar(("Files/folder/New", "new"), ("Files/FOLDER/thing", "changed"))) { Os = "windows" };
         await using LayerCacheTestContext cache = new();
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store));
 
         JsonNode image = data["images"]![0]!;
@@ -591,7 +591,7 @@ public sealed class HtmlImageReportTests
 
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
 
         Assert.All(data["images"]!.AsArray(), image =>
@@ -611,7 +611,7 @@ public sealed class HtmlImageReportTests
 
         JsonNode data = Data(await HtmlImageReport.CreateAsync(
             sources, Mock.Of<IDockerRegistryClientFactory>(),
-            Parse("docker://app:base", "--output", "html", "--compare", "docker://app:target"),
+            Parse("docker://app:base", "--format", "html", "--compare", "docker://app:target"),
             TextWriter.Null, Token, cache.Store));
 
         Dictionary<string, int> identities = data["comparisonPathIdentities"]!.AsArray()
@@ -628,7 +628,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
 
         JsonNode image = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store))["images"]![0]!;
 
         JsonArray metadata = image["fileTreeMetadata"]!.AsArray();
@@ -647,7 +647,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
 
         JsonNode image = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store))["images"]![0]!;
         JsonArray inventories = image["packageInventories"]!.AsArray();
 
@@ -665,7 +665,7 @@ public sealed class HtmlImageReportTests
         await using LayerCacheTestContext cache = new();
 
         JsonNode image = Data(await HtmlImageReport.CreateAsync(
-            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--output", "html"),
+            sources, Mock.Of<IDockerRegistryClientFactory>(), Parse("docker://app:base", "--format", "html"),
             TextWriter.Null, Token, cache.Store))["images"]![0]!;
         JsonNode first = PackageInventory(image, 0)["ecosystems"]!.AsArray()
             .Single(item => item!["ecosystem"]!.GetValue<string>() == "npm")!;

@@ -12,6 +12,7 @@ public class LsOptions : ImageOptionsBase
     private readonly Option<bool> provenanceOption;
     private readonly Option<int?> layerOption;
     private readonly CliOutputOption<LsOutput> outputOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Image { get; set; } = string.Empty;
     public string? Path { get; set; }
@@ -21,6 +22,8 @@ public class LsOptions : ImageOptionsBase
     public bool ShowProvenance { get; set; }
     public int? Layer { get; set; }
     public LsOutput OutputFormat { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public LsOptions()
     {
@@ -56,6 +59,7 @@ public class LsOptions : ImageOptionsBase
             ("text", LsOutput.Text),
             ("json", LsOutput.Json));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()

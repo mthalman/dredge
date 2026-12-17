@@ -53,7 +53,7 @@ public sealed class HtmlReportAuthenticationTests
             });
         DaemonSources sources = new(failTarget ? target : null, failure);
 
-        ExploreOptions options = Parse(baseline, "--output", "html", "--compare", compare);
+        ExploreOptions options = Parse(baseline, "--format", "html", "--compare", compare);
         await using LayerCacheTestContext cache = new();
         using StringWriter error = new();
         int? exitCode = null;
@@ -88,8 +88,8 @@ public sealed class HtmlReportAuthenticationTests
     public async Task RegistryContextUsesTheExistingJsonErrorFormatter()
     {
         Command command = new("test");
-        command.Options.Add(new JsonOutputOption("Output format", "text", "text", "json"));
-        CommandHelper.SetJsonErrorOutput(command.Parse(["--output", "json"]));
+        command.Options.Add(new CliOutputFormatOption("Output format", "text", "text", "json"));
+        CommandHelper.SetJsonErrorOutput(command.Parse(["--format", "json"]));
         using StringWriter error = new();
         int? exitCode = null;
         try

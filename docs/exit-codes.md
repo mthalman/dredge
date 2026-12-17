@@ -28,11 +28,8 @@ By default, Dredge writes human-readable error messages to standard error
 (`stderr`). When a registry returns `UNAUTHORIZED`, Dredge hints to run
 `docker login` for that registry.
 
-When you pass `--output json` to a command whose `--output` option selects a
-rendering format (such as `image ls`, `image compare semantic`,
-`image compare metadata`, `image compare layers`, `referrer check`,
-`referrer inspect`, `repo list`, or `tag list`), Dredge writes errors to
-`stderr` as a single-line JSON object:
+When you pass `--format json` to a command that supports it, Dredge writes
+execution errors to `stderr` as single-line JSON objects:
 
 ```json
 {"error":{"code":"MANIFEST_UNKNOWN","message":"manifest unknown"}}
@@ -46,6 +43,6 @@ errors:
 {"error":{"message":"The operation timed out after 30 minute(s)."}}
 ```
 
-Note that [`referrer get --output <file>`](commands/referrers.md#get) sets an
-output file path rather than a rendering format, so its errors remain plain
-text on `stderr`.
+`--output-file` changes where the result goes, not how errors are written.
+For example, [`referrer get`](commands/referrers.md#get) writes plain-text
+errors to `stderr` even when saving the payload to a file.

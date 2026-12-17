@@ -40,8 +40,11 @@ public partial class DockerfileCommand : RegistryCommandBase<DockerfileOptions>
         ImageSourceReference reference = ImageSourceReference.Parse(Options.Image);
         await ExecuteCommandAsync(reference.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
             Markup markupOutput = new(await GetMarkupStringAsync(ct));
-            ansiConsole.Write(markupOutput);
+            output.CreateConsole(ansiConsole).Write(markupOutput);
+            await output.CommitAsync(ct);
         });
     }
 

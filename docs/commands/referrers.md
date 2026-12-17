@@ -17,7 +17,7 @@ Prints an OCI image index JSON document listing the referrers attached to
 `<image>`.
 
 ```shell
-dredge referrer list <image> [--artifact-type <type>] [--limit <count>]
+dredge referrer list <image> [--artifact-type <type>] [--limit <count>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
@@ -65,13 +65,13 @@ case-sensitive. `referrer check` verifies descriptor presence only; it does not
 cryptographically verify signatures or validate payload contents.
 
 ```shell
-dredge referrer check <image> --artifact-type <type> [--artifact-type <type> ...] [--output <summary|json>]
+dredge referrer check <image> --artifact-type <type> [--artifact-type <type> ...] [--format <summary|json>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--artifact-type <type>` | Required artifact media type (repeat for each required type) |
-| `--output <summary\|json>` | Render human-readable status lines (`summary`, default) or JSON (`json`) |
+| `--format <summary\|json>` | Render human-readable status lines (`summary`, default) or JSON (`json`) |
 
 | Exit code | Meaning |
 | ---: | --- |
@@ -110,7 +110,7 @@ JSON output example:
 dredge referrer check mcr.microsoft.com/dotnet/sdk:10.0.300 \
   --artifact-type application/vnd.cncf.notary.signature \
   --artifact-type application/spdx+json \
-  --output json
+  --format json
 ```
 
 Output:
@@ -151,12 +151,12 @@ Displays manifest metadata and payload descriptors for one referrer artifact
 identified by `<artifact-digest>`.
 
 ```shell
-dredge referrer inspect <image> <artifact-digest> [--output <summary|json>]
+dredge referrer inspect <image> <artifact-digest> [--format <summary|json>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
-| `--output <summary\|json>` | Render formatted text (`summary`, default) or full JSON (`json`) |
+| `--format <summary\|json>` | Render formatted text (`summary`, default) or full JSON (`json`) |
 
 Summary output shows artifact metadata and details parsed from recognized
 payload formats.
@@ -194,17 +194,18 @@ Payloads:
 Downloads a payload blob from `<artifact-digest>` to standard output or a file.
 
 ```shell
-dredge referrer get <image> <artifact-digest> [--payload <index-or-digest>] [--output <path>]
+dredge referrer get <image> <artifact-digest> [--payload <index-or-digest>] [--output-file <path>] [--force]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--payload <index-or-digest>` | Zero-based payload index or blob digest (optional when the artifact has a single payload; required when multiple payloads exist) |
-| `--output <path>` | Write payload bytes to `<path>` instead of standard output |
+| `--output-file <path>` | Write the exact payload bytes to a file, or pass `-` for standard output |
+| `--force` | Replace an existing output file |
 
 Use [`referrer inspect`](#inspect) first when an artifact contains multiple
-payload blobs. Note that `--output` here is a destination file path rather than
-a display format.
+payload blobs. See [Save command output](../README.md#save-command-output) for
+destination and overwrite behavior.
 
 Example:
 
@@ -212,5 +213,5 @@ Example:
 dredge referrer get registry.example.com/team/app:1.0 \
   sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
   --payload 0 \
-  --output sbom.spdx.json
+  --output-file sbom.spdx.json
 ```

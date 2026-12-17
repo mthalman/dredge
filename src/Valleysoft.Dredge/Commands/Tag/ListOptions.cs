@@ -6,9 +6,12 @@ public class ListOptions : BoundedListOptionsBase
 {
     private readonly Argument<string> repositoryArg;
     private readonly CliOutputOption<CliOutputFormat> outputOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Repo { get; set; } = string.Empty;
     public CliOutputFormat OutputFormat { get; set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public ListOptions()
     {
@@ -19,6 +22,7 @@ public class ListOptions : BoundedListOptionsBase
             ("json", CliOutputFormat.Json),
             ("text", CliOutputFormat.Text));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()

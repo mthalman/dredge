@@ -20,6 +20,8 @@ public class InspectCommand : RegistryCommandBase<InspectOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client =
                 await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
             ResolvedArtifact artifact = await ArtifactHelper.ResolveAsync(
@@ -35,12 +37,13 @@ public class InspectCommand : RegistryCommandBase<InspectOptions>
                 string json = JsonSerializer.Serialize(
                     inspection,
                     DredgeJsonContext.Default.ArtifactInspection);
-                Output.WriteLine(json);
+                output.Writer.WriteLine(json);
             }
             else
             {
-                ArtifactSummaryWriter.Write(Output, inspection);
+                ArtifactSummaryWriter.Write(output.Writer, inspection);
             }
+            await output.CommitAsync(ct);
         });
     }
 }

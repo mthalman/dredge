@@ -1,6 +1,5 @@
 ﻿using System.CommandLine;
 using System.CommandLine.Parsing;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Valleysoft.Dredge.Commands;
 
@@ -8,6 +7,7 @@ public abstract class OptionsBase
 {
     private readonly List<Argument> arguments = [];
     private readonly List<Option> options = [];
+    private readonly List<CliOutputDestinationOptions> outputDestinations = [];
     private ParseResult? parseResult;
 
     protected Argument<T> Add<T>(Argument<T> argument)
@@ -20,6 +20,24 @@ public abstract class OptionsBase
     {
         options.Add(option);
         return option;
+    }
+
+    private protected CliOutputDestinationOptions AddOutputOptions()
+    {
+        CliOutputDestinationOptions output = new();
+        Add(output.OutputOption);
+        Add(output.ForceOption);
+        outputDestinations.Add(output);
+        return output;
+    }
+
+    private void BindOutputDestinations()
+    {
+        foreach (CliOutputDestinationOptions output in outputDestinations)
+        {
+            output.OutputPath = GetValue(output.OutputOption);
+            output.Force = GetValue(output.ForceOption);
+        }
     }
 
     protected T GetValue<T>(Argument<T> arg)
@@ -64,6 +82,7 @@ public abstract class OptionsBase
     {
         this.parseResult = parseResult;
         GetValues();
+        BindOutputDestinations();
     }
 
     protected abstract void GetValues();
@@ -78,6 +97,23 @@ public abstract class OptionsBase
         foreach (Option option in options)
         {
             cmd.Options.Add(option);
+        }
+
+        foreach (CliOutputDestinationOptions output in outputDestinations)
+        {
+            cmd.Validators.Add(result =>
+            {
+                string? path = result.GetValue(output.OutputOption);
+                bool force = result.GetValue(output.ForceOption);
+                if (path is not null && string.IsNullOrWhiteSpace(path))
+                {
+                    result.AddError("--output-file must be a non-empty path or '-'.");
+                }
+                if (force && (string.IsNullOrEmpty(path) || path == "-"))
+                {
+                    result.AddError("--force requires --output-file to name a file.");
+                }
+            });
         }
     }
 }

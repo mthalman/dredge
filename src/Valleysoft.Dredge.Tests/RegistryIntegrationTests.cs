@@ -238,7 +238,7 @@ internal sealed class RegistryIntegrationScenarios
             image,
             "--artifact-type",
             ArtifactType,
-            "--output",
+            "--format",
             "json");
 
         using MemoryStream payloadOutput = new();
@@ -252,7 +252,7 @@ internal sealed class RegistryIntegrationScenarios
             new ReferrerInspectCommand(factory, inspectOutput),
             image,
             digest,
-            "--output",
+            "--format",
             "json");
 
         Assert.Equal(0, listExitCode);

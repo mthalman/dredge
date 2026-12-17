@@ -22,16 +22,19 @@ public class SemanticCompareCommand : RegistryCommandBase<CompareOptions>
         CompareResult? result = null;
         await ExecuteCommandAsync(null, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             CompareResult computed = await GetResultAsync(ct);
-            if (Options.OutputFormat == SemanticCompareOutput.Json) { Output.WriteLine(JsonHelper.Serialize(computed)); }
+            if (Options.OutputFormat == SemanticCompareOutput.Json) { output.Writer.WriteLine(JsonHelper.Serialize(computed)); }
             else
             {
                 CompareTextRenderer.Write(
-                    Output,
+                    output.Writer,
                     computed,
                     Options.Limit,
-                    Options.IsColorDisabled || !ReferenceEquals(Output, Console.Out));
+                    Options.IsColorDisabled || Options.OutputPath is not null || !ReferenceEquals(output.Writer, Console.Out));
             }
+            await output.CommitAsync(ct);
             result = computed;
         });
         if (result is not null && result.ExitCode != 0) { Exit(result.ExitCode); }

@@ -39,21 +39,22 @@ synopsis and options.
 
 ## Generate standalone HTML reports
 
-Pass `--output html` to write a self-contained, interactive HTML report to
-standard output instead of launching the terminal UI. Redirect standard output
-to a `.html` file:
+Pass `--format html` to generate a self-contained, interactive HTML report
+instead of launching the terminal UI. Use `--output-file` to save it, or omit
+the option to write it to standard output. To replace an existing report, add
+`--force`.
 
 ```shell
-dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --output html > report.html
+dredge image explore mcr.microsoft.com/dotnet/aspnet:10.0 --os linux --arch amd64 --format html --output-file report.html
 ```
 
 Include `--compare` to generate an interactive comparison report:
 
 ```shell
-dredge image explore myrepo/app:1.0 --compare 1.1 --os linux --arch amd64 --output html > comparison.html
+dredge image explore myrepo/app:1.0 --compare 1.1 --os linux --arch amd64 --format html --output-file comparison.html
 ```
 
-Because `--output html` runs non-interactively, multi-architecture tags must
+Because `--format html` runs non-interactively, multi-architecture tags must
 resolve to a single platform through `--os`, `--arch`, `--os-version`, or saved
 [`platform.*` settings](platform-resolution.md).
 

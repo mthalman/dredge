@@ -14,6 +14,8 @@ public class ListCommand : RegistryCommandBase<ListOptions>
     {
         return ExecuteCommandAsync(Options.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client = await DockerRegistryClientFactory.GetClientAsync(Options.Registry, ct);
 
             List<string> repoNames = [];
@@ -31,15 +33,16 @@ public class ListCommand : RegistryCommandBase<ListOptions>
 
             if (Options.OutputFormat == CliOutputFormat.Json)
             {
-                Output.WriteLine(JsonHelper.Serialize(repoNames));
+                output.Writer.WriteLine(JsonHelper.Serialize(repoNames));
             }
             else
             {
                 foreach (string repoName in repoNames)
                 {
-                    Output.WriteLine(repoName);
+                    output.Writer.WriteLine(repoName);
                 }
             }
+            await output.CommitAsync(ct);
         });
     }
 }

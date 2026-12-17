@@ -9,7 +9,7 @@ pull request reports, and local debugging, in addition to interactive diffs in
 | Command | What it compares | Downloads layers? | Exit code on differences | Best for |
 | --- | --- | --- | --- | --- |
 | [`image compare semantic`](commands/images.md#compare-semantic) | Effective filesystem, packages, image config, layers, and sizes | Yes (for `files`, `packages`, or `sizes` scopes, or `docker://` sources) | `2` (`1` if coverage is incomplete) | CI release gates, upgrade audits, and JSON diff pipelines |
-| [`image compare report`](commands/images.md#compare-report) | Saved `compare semantic --output json` output | No (offline JSON to Markdown) | `0` (`1` if incomplete and `--incomplete fail`) | Rendering Markdown tables for PR comments or CI job summaries |
+| [`image compare report`](commands/images.md#compare-report) | Saved `compare semantic --format json` output | No (offline JSON to Markdown) | `0` (`1` if incomplete and `--incomplete fail`) | Rendering Markdown tables for PR comments or CI job summaries |
 | [`image compare metadata`](commands/images.md#compare-metadata) | Platform index, manifest descriptors, image config, and history | Registry: No. `docker://`: exports daemon image | `0` | Checking env vars, labels, entrypoints, ports, and supported platforms |
 | [`image compare layers`](commands/images.md#compare-layers) | Ordered layer digests (or diff IDs), optional history and compressed sizes | Registry: No. `docker://`: exports daemon image | `2` | Detecting base-image rebuilds or shared layer prefixes |
 | [`image compare files`](commands/images.md#compare-files) | Extracted directory trees in your external diff viewer | Yes | `0` | Inspecting line-by-line file changes across two images or two layers |
@@ -41,6 +41,8 @@ dredge image compare semantic myrepo/app:1.0 myrepo/app:1.1 \
 `1` when an error occurs or requested coverage is incomplete. In CI scripts
 with `set -e` (Bash) or `$ErrorActionPreference = 'Stop'` (PowerShell), capture
 the exit code before rendering a Markdown summary with `image compare report`.
+If you're rerunning either example, choose new output paths or add `--force`
+to replace the existing files.
 
 In Bash (for example, writing to `$GITHUB_STEP_SUMMARY`):
 
@@ -48,7 +50,7 @@ In Bash (for example, writing to `$GITHUB_STEP_SUMMARY`):
 status=0
 dredge image compare semantic myrepo/app:1.0 myrepo/app:1.1 \
   --os linux --arch amd64 \
-  --output json > comparison.json || status=$?
+  --format json --output-file comparison.json || status=$?
 
 if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
   exit "$status"
@@ -62,13 +64,13 @@ In PowerShell:
 ```powershell
 dredge image compare semantic myrepo/app:1.0 myrepo/app:1.1 `
   --os linux --arch amd64 `
-  --output json > comparison.json
+  --format json --output-file comparison.json
 $status = $LASTEXITCODE
 if ($status -ne 0 -and $status -ne 2) {
   exit $status
 }
 
-dredge image compare report comparison.json > report.md
+dredge image compare report comparison.json --output-file report.md
 ```
 
 JSON output conforms to
@@ -86,7 +88,7 @@ Inspect configuration and manifest differences inline:
 ```shell
 dredge image compare metadata mcr.microsoft.com/dotnet/runtime:9.0 mcr.microsoft.com/dotnet/runtime:10.0 \
   --os linux --arch amd64 \
-  --output inline
+  --format inline
 ```
 
 Compare layer digests alongside reconstructed Dockerfile instructions:

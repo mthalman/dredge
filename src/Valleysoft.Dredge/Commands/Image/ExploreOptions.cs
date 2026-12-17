@@ -16,6 +16,7 @@ public sealed class ExploreOptions : ImageOptionsBase
     private readonly Option<string[]> baseImageOption;
     private readonly Option<bool> noMouseOption;
     private readonly CliOutputOption<ExploreOutput> outputOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Image { get; private set; } = string.Empty;
     public int? Layer { get; private set; }
@@ -23,6 +24,8 @@ public sealed class ExploreOptions : ImageOptionsBase
     public string[] BaseImages { get; private set; } = [];
     public bool NoMouse { get; private set; }
     public ExploreOutput OutputFormat { get; private set; }
+    public string? OutputPath => outputDestination.OutputPath;
+    public bool ForceOutput => outputDestination.Force;
 
     public ExploreOptions()
     {
@@ -41,6 +44,7 @@ public sealed class ExploreOptions : ImageOptionsBase
             ("tui", ExploreOutput.Tui),
             ("html", ExploreOutput.Html));
         Add(outputOption.Option);
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()

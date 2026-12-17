@@ -34,15 +34,19 @@ public class CompareMetadataCommand : RegistryCommandBase<CompareMetadataOptions
             cancellationToken,
             async ct =>
             {
+                await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                    Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
+                IAnsiConsole outputConsole = output.CreateConsole(ansiConsole);
                 CompareMetadataResult result = await GetResultAsync(ct);
                 if (Options.OutputFormat == CompareOutput.Json)
                 {
-                    WriteJson(result);
+                    output.Writer.WriteLine(JsonHelper.Serialize(result));
                 }
                 else
                 {
-                    ansiConsole.Write(GetOutput(result));
+                    outputConsole.Write(GetOutput(result, outputConsole));
                 }
+                await output.CommitAsync(ct);
             });
     }
 
@@ -75,19 +79,13 @@ public class CompareMetadataCommand : RegistryCommandBase<CompareMetadataOptions
     }
 
     public async Task<IRenderable> GetOutputAsync(CancellationToken cancellationToken = default) =>
-        GetOutput(await GetResultAsync(cancellationToken));
+        GetOutput(await GetResultAsync(cancellationToken), ansiConsole);
 
-    private void WriteJson(CompareMetadataResult result) =>
-        CompareMetadataRenderer.WriteJson(ansiConsole, result);
-
-    private IRenderable GetOutput(CompareMetadataResult result) =>
-        CompareMetadataRenderer.GetOutput(Options, ansiConsole, result, isColorDisabled: false);
+    private IRenderable GetOutput(CompareMetadataResult result, IAnsiConsole outputConsole) =>
+        CompareMetadataRenderer.GetOutput(Options, outputConsole, result, isColorDisabled: false);
 
     internal static class CompareMetadataRenderer
     {
-        public static void WriteJson(IAnsiConsole ansiConsole, CompareMetadataResult result) =>
-            ansiConsole.Profile.Out.Writer.WriteLine(JsonHelper.Serialize(result));
-
         public static IRenderable GetOutput(
             CompareMetadataOptions options,
             IAnsiConsole ansiConsole,

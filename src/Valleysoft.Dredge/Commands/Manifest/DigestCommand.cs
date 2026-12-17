@@ -14,12 +14,15 @@ public class DigestCommand : RegistryCommandBase<DigestOptions>
         ImageName imageName = ImageName.Parse(Options.Image);
         return ExecuteCommandAsync(imageName.Registry, cancellationToken, async ct =>
         {
+            await using CliTextOutputDestination output = CliTextOutputDestination.Open(
+                Options.OutputPath, Options.ForceOutput, Output);
             using IDockerRegistryClient client = await DockerRegistryClientFactory.GetClientAsync(imageName.Registry, ct);
 
             string digest = await client.Manifests.GetDigestAsync(
                 imageName.Repo, (imageName.Tag ?? imageName.Digest)!, ct);
 
-            Output.WriteLine(digest);
+            output.Writer.WriteLine(digest);
+            await output.CommitAsync(ct);
         });
     }
 }

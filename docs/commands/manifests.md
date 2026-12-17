@@ -4,6 +4,8 @@ Query, resolve, and delete container manifests and manifest lists from a
 registry. `dredge manifest` commands operate on registry references only and do
 not accept `docker://` prefixes.
 
+See [Save command output](../README.md#save-command-output) for file options.
+
 | Subcommand | Description |
 | --- | --- |
 | [`get`](#get) | Print the raw manifest or manifest list JSON |
@@ -17,7 +19,7 @@ Prints the raw JSON manifest or manifest list for `<image>` (omitting a tag or
 digest defaults to `:latest`).
 
 ```shell
-dredge manifest get <image>
+dredge manifest get <image> [--output-file <path>] [--force]
 ```
 
 Example:
@@ -56,7 +58,7 @@ Prints the registry content digest (`Docker-Content-Digest`) of `<image>`
 without resolving child manifests of a manifest list.
 
 ```shell
-dredge manifest digest <image>
+dredge manifest digest <image> [--output-file <path>] [--force]
 ```
 
 Example:
@@ -77,7 +79,7 @@ Resolves a manifest list or image index to a single platform's digest-qualified
 image reference using [platform resolution](../platform-resolution.md).
 
 ```shell
-dredge manifest resolve <image> [--os <os>] [--arch <arch>] [--os-version <version>]
+dredge manifest resolve <image> [--os <os>] [--arch <arch>] [--os-version <version>] [--output-file <path>] [--force]
 ```
 
 Example:

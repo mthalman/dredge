@@ -7,12 +7,17 @@ public class GetOptions : OptionsBase
     private readonly Argument<string> imageArgument;
     private readonly Argument<string> artifactDigestArgument;
     private readonly Option<string> payloadOption;
-    private readonly Option<string> outputOption;
+    private readonly CliOutputDestinationOptions outputDestination;
 
     public string Image { get; set; } = string.Empty;
     public string ArtifactDigest { get; set; } = string.Empty;
     public string? Payload { get; set; }
-    public string? OutputPath { get; set; }
+    public string? OutputPath
+    {
+        get => outputDestination.OutputPath;
+        set => outputDestination.OutputPath = value;
+    }
+    public bool ForceOutput => outputDestination.Force;
 
     public GetOptions()
     {
@@ -25,8 +30,7 @@ public class GetOptions : OptionsBase
         {
             Description = "Payload index or digest (required when the artifact has multiple payloads)"
         });
-        outputOption = Add(new CliOutputPathOption(
-            "File path for the payload; writes exact bytes to standard output when omitted"));
+        outputDestination = AddOutputOptions();
     }
 
     protected override void GetValues()
@@ -34,6 +38,5 @@ public class GetOptions : OptionsBase
         Image = GetValue(imageArgument);
         ArtifactDigest = GetValue(artifactDigestArgument);
         Payload = GetValue(payloadOption);
-        OutputPath = GetValue(outputOption);
     }
 }
