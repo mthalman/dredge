@@ -204,6 +204,7 @@ internal static class CliOutputFile
         {
             Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors,
+            Enrichment = { UseDefaultEnrichers = false },
             Out = new AnsiConsoleOutput(output)
         });
 
