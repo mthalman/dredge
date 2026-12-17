@@ -34,6 +34,5 @@ public class CompareMetadataOptions : CompareOptionsBase
         base.GetValues();
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
         IsColorDisabled = GetValue(noColorOption);
-        BindOutputOptions(outputDestination);
     }
 }

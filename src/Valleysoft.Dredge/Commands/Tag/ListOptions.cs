@@ -29,7 +29,6 @@ public class ListOptions : BoundedListOptionsBase
     {
         Repo = GetValue(repositoryArg);
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
         GetBoundedListValues();
     }
 }

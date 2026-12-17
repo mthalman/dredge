@@ -21,6 +21,5 @@ public class SetOptions : PlatformOptionsBase
     {
         base.GetValues();
         Image = GetValue(imageArg);
-        BindOutputOptions(outputDestination);
     }
 }

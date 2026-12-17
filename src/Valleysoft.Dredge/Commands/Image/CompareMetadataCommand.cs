@@ -36,9 +36,7 @@ public class CompareMetadataCommand : RegistryCommandBase<CompareMetadataOptions
             {
                 await using CliTextOutputDestination output = CliTextOutputDestination.Open(
                     Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
-                IAnsiConsole outputConsole = Options.OutputPath is null or "-"
-                    ? ansiConsole
-                    : CliOutputFile.CreatePlainConsole(output.Writer);
+                IAnsiConsole outputConsole = output.CreateConsole(ansiConsole);
                 CompareMetadataResult result = await GetResultAsync(ct);
                 if (Options.OutputFormat == CompareOutput.Json)
                 {

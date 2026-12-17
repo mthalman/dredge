@@ -45,6 +45,5 @@ public class CheckOptions : OptionsBase
         Image = GetValue(imageArgument);
         ArtifactTypes = GetValue(artifactTypeOption) ?? [];
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
     }
 }

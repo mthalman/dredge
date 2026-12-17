@@ -1,3 +1,4 @@
+using Spectre.Console;
 using Valleysoft.Dredge.Commands;
 
 namespace Valleysoft.Dredge.Tests;
@@ -109,6 +110,43 @@ public sealed class CliOutputDestinationTests
                 "report",
                 await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
             Assert.Equal([Path.GetFileName(path)], Directory.GetFiles(directory).Select(Path.GetFileName));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TextDestinationSelectsConsoleFromActualDestination()
+    {
+        using StringWriter standardOutput = new();
+        IAnsiConsole standardConsole = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(standardOutput)
+        });
+
+        foreach (string? outputPath in new string?[] { null, "-" })
+        {
+            await using CliTextOutputDestination output =
+                CliTextOutputDestination.Open(outputPath, force: false, standardOutput);
+
+            Assert.True(output.IsStandardOutput);
+            Assert.Same(standardConsole, output.CreateConsole(standardConsole));
+        }
+
+        string directory = CreateDirectory();
+        try
+        {
+            await using CliTextOutputDestination output =
+                CliTextOutputDestination.Open(
+                    Path.Combine(directory, "report.txt"), force: false, standardOutput);
+            IAnsiConsole fileConsole = output.CreateConsole(standardConsole);
+
+            Assert.False(output.IsStandardOutput);
+            Assert.NotSame(standardConsole, fileConsole);
+            Assert.Same(output.Writer, fileConsole.Profile.Out.Writer);
+            Assert.False(fileConsole.Profile.Capabilities.Ansi);
         }
         finally
         {

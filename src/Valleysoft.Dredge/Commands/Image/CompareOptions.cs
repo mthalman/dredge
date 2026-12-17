@@ -78,6 +78,5 @@ public sealed class CompareOptions : CompareOptionsBase
         IncludeTimestamps = GetValue(timestamps);
         Limit = GetValue(limit);
         IsColorDisabled = GetValue(noColor);
-        BindOutputOptions(outputDestination);
     }
 }

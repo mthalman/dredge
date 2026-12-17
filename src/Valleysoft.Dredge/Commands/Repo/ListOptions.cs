@@ -29,7 +29,6 @@ public class ListOptions : BoundedListOptionsBase
     {
         Registry = GetValue(registryArg);
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
         GetBoundedListValues();
     }
 }

@@ -20,6 +20,5 @@ public class GetOptions : OptionsBase
     protected override void GetValues()
     {
         Image = GetValue(imageArg);
-        BindOutputOptions(outputDestination);
     }
 }

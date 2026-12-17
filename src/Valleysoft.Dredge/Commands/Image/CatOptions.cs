@@ -34,6 +34,5 @@ public class CatOptions : ImageOptionsBase
         Image = GetValue(imageArgument);
         Path = GetValue(pathArgument);
         Layer = GetValue(layerOption);
-        BindOutputOptions(outputDestination);
     }
 }

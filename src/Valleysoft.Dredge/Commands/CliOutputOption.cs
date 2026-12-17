@@ -93,79 +93,67 @@ internal sealed class CliOutputOption<T>
             : throw new NotSupportedException($"Unsupported output value '{value}'.");
 }
 
-internal sealed class CliTextOutputDestination : IAsyncDisposable
+internal abstract class CliOutputDestination<T> : IAsyncDisposable
+    where T : IAsyncDisposable
 {
     private readonly string? targetPath;
     private readonly string? temporaryPath;
     private readonly bool force;
-    private readonly bool ownsWriter;
     private bool committed;
 
-    public TextWriter Writer { get; }
+    protected T Output { get; }
+    public bool IsStandardOutput => temporaryPath is null;
 
-    private CliTextOutputDestination(TextWriter writer)
-    {
-        Writer = writer;
-    }
-
-    private CliTextOutputDestination(
-        string targetPath,
-        string temporaryPath,
-        bool force,
-        Stream stream)
-    {
-        this.targetPath = targetPath;
-        this.temporaryPath = temporaryPath;
-        this.force = force;
-        ownsWriter = true;
-        Writer = new StreamWriter(stream, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-    }
-
-    public static CliTextOutputDestination Open(
+    protected CliOutputDestination(
         string? outputPath,
         bool force,
-        TextWriter standardOutput)
+        T standardOutput,
+        Func<Stream, T> createFileOutput)
     {
         if (outputPath is null || outputPath == "-")
         {
-            return new(standardOutput);
+            Output = standardOutput;
+            return;
         }
         if (string.IsNullOrWhiteSpace(outputPath))
         {
             throw new ArgumentException("Output path cannot be empty.", nameof(outputPath));
         }
 
-        (string targetPath, string temporaryPath, FileStream stream) =
-            CliOutputFile.CreateTemporary(outputPath, force);
-        return new(targetPath, temporaryPath, force, stream);
+        (targetPath, temporaryPath, FileStream stream) = CliOutputFile.CreateTemporary(outputPath, force);
+        this.force = force;
+        Output = createFileOutput(stream);
     }
+
+    protected abstract Task FlushAsync(CancellationToken cancellationToken);
 
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
-        await Writer.FlushAsync(cancellationToken);
-        if (!ownsWriter)
+        await FlushAsync(cancellationToken);
+        if (temporaryPath is null)
         {
-            committed = true;
             return;
         }
 
-        await Writer.DisposeAsync();
-        File.Move(temporaryPath!, targetPath!, force);
+        await Output.DisposeAsync();
+        File.Move(temporaryPath, targetPath!, force);
         committed = true;
     }
 
     public async ValueTask DisposeAsync()
     {
+        if (temporaryPath is null)
+        {
+            return;
+        }
+
         try
         {
-            if (ownsWriter)
-            {
-                await Writer.DisposeAsync();
-            }
+            await Output.DisposeAsync();
         }
         finally
         {
-            if (!committed && temporaryPath is not null)
+            if (!committed)
             {
                 File.Delete(temporaryPath);
             }
@@ -173,84 +161,40 @@ internal sealed class CliTextOutputDestination : IAsyncDisposable
     }
 }
 
-internal sealed class CliBinaryOutputDestination : IAsyncDisposable
+internal sealed class CliTextOutputDestination : CliOutputDestination<TextWriter>
 {
-    private readonly string? targetPath;
-    private readonly string? temporaryPath;
-    private readonly bool force;
-    private readonly bool ownsStream;
-    private bool committed;
+    public TextWriter Writer => Output;
 
-    public Stream Stream { get; }
+    public IAnsiConsole CreateConsole(IAnsiConsole standardOutput) =>
+        IsStandardOutput ? standardOutput : CliOutputFile.CreatePlainConsole(Writer);
 
-    private CliBinaryOutputDestination(Stream stream)
+    private CliTextOutputDestination(string? outputPath, bool force, TextWriter standardOutput)
+        : base(outputPath, force, standardOutput, static stream => new StreamWriter(
+            stream, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
     {
-        Stream = stream;
     }
 
-    private CliBinaryOutputDestination(
-        string targetPath,
-        string temporaryPath,
-        bool force,
-        Stream stream)
+    public static CliTextOutputDestination Open(string? outputPath, bool force, TextWriter standardOutput) =>
+        new(outputPath, force, standardOutput);
+
+    protected override Task FlushAsync(CancellationToken cancellationToken) =>
+        Writer.FlushAsync(cancellationToken);
+}
+
+internal sealed class CliBinaryOutputDestination : CliOutputDestination<Stream>
+{
+    public Stream Stream => Output;
+
+    private CliBinaryOutputDestination(string? outputPath, bool force, Stream standardOutput)
+        : base(outputPath, force, standardOutput, static stream => stream)
     {
-        this.targetPath = targetPath;
-        this.temporaryPath = temporaryPath;
-        this.force = force;
-        ownsStream = true;
-        Stream = stream;
     }
 
-    public static CliBinaryOutputDestination Open(
-        string? outputPath,
-        bool force,
-        Stream standardOutput)
-    {
-        if (outputPath is null || outputPath == "-")
-        {
-            return new(standardOutput);
-        }
-        if (string.IsNullOrWhiteSpace(outputPath))
-        {
-            throw new ArgumentException("Output path cannot be empty.", nameof(outputPath));
-        }
+    public static CliBinaryOutputDestination Open(string? outputPath, bool force, Stream standardOutput) =>
+        new(outputPath, force, standardOutput);
 
-        (string targetPath, string temporaryPath, FileStream stream) =
-            CliOutputFile.CreateTemporary(outputPath, force);
-        return new(targetPath, temporaryPath, force, stream);
-    }
-
-    public async Task CommitAsync(CancellationToken cancellationToken)
-    {
-        await Stream.FlushAsync(cancellationToken);
-        if (!ownsStream)
-        {
-            committed = true;
-            return;
-        }
-
-        await Stream.DisposeAsync();
-        File.Move(temporaryPath!, targetPath!, force);
-        committed = true;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (ownsStream)
-            {
-                await Stream.DisposeAsync();
-            }
-        }
-        finally
-        {
-            if (!committed && temporaryPath is not null)
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-    }
+    protected override Task FlushAsync(CancellationToken cancellationToken) =>
+        Stream.FlushAsync(cancellationToken);
 }
 
 internal static class CliOutputFile

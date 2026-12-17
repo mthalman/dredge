@@ -21,6 +21,5 @@ public class OsOptions : ImageOptionsBase
     {
         base.GetValues();
         Image = GetValue(imageArg);
-        BindOutputOptions(outputDestination);
     }
 }

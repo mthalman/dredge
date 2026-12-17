@@ -1,6 +1,5 @@
 ﻿using System.CommandLine;
 using System.CommandLine.Parsing;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Valleysoft.Dredge.Commands;
 
@@ -32,10 +31,13 @@ public abstract class OptionsBase
         return output;
     }
 
-    private protected void BindOutputOptions(CliOutputDestinationOptions output)
+    private void BindOutputDestinations()
     {
-        output.OutputPath = GetValue(output.OutputOption);
-        output.Force = GetValue(output.ForceOption);
+        foreach (CliOutputDestinationOptions output in outputDestinations)
+        {
+            output.OutputPath = GetValue(output.OutputOption);
+            output.Force = GetValue(output.ForceOption);
+        }
     }
 
     protected T GetValue<T>(Argument<T> arg)
@@ -80,6 +82,7 @@ public abstract class OptionsBase
     {
         this.parseResult = parseResult;
         GetValues();
+        BindOutputDestinations();
     }
 
     protected abstract void GetValues();

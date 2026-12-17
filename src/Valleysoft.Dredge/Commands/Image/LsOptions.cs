@@ -73,6 +73,5 @@ public class LsOptions : ImageOptionsBase
         ShowProvenance = GetValue(provenanceOption);
         Layer = GetValue(layerOption);
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
     }
 }

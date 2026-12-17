@@ -21,6 +21,5 @@ public class InspectOptions : ImageOptionsBase
     {
         base.GetValues();
         Image = GetValue(imageArg);
-        BindOutputOptions(outputDestination);
     }
 }

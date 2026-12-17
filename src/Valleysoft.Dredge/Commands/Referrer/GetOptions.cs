@@ -38,6 +38,5 @@ public class GetOptions : OptionsBase
         Image = GetValue(imageArgument);
         ArtifactDigest = GetValue(artifactDigestArgument);
         Payload = GetValue(payloadOption);
-        BindOutputOptions(outputDestination);
     }
 }

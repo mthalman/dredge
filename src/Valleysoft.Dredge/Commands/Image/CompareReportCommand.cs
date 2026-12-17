@@ -52,7 +52,6 @@ public sealed class CompareReportOptions : OptionsBase
         Input = GetValue(input);
         Limit = GetValue(limit);
         FailOnIncomplete = GetValue(incomplete) != "warn";
-        BindOutputOptions(outputDestination);
     }
 }
 

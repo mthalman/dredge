@@ -43,8 +43,7 @@ public partial class DockerfileCommand : RegistryCommandBase<DockerfileOptions>
             await using CliTextOutputDestination output = CliTextOutputDestination.Open(
                 Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
             Markup markupOutput = new(await GetMarkupStringAsync(ct));
-            (Options.OutputPath is null or "-" ? ansiConsole : CliOutputFile.CreatePlainConsole(output.Writer))
-                .Write(markupOutput);
+            output.CreateConsole(ansiConsole).Write(markupOutput);
             await output.CommitAsync(ct);
         });
     }

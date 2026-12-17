@@ -36,6 +36,5 @@ public class InspectOptions : OptionsBase
         Image = GetValue(imageArgument);
         ArtifactDigest = GetValue(artifactDigestArgument);
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
     }
 }

@@ -39,6 +39,5 @@ public class CompareLayersOptions : CompareOptionsBase
         IsColorDisabled = GetValue(noColorOption);
         IncludeHistory = GetValue(historyOption);
         IncludeCompressedSize = GetValue(compressedSizeOption);
-        BindOutputOptions(outputDestination);
     }
 }

@@ -42,9 +42,7 @@ public class CompareLayersCommand : RegistryCommandBase<CompareLayersOptions>
         {
             await using CliTextOutputDestination output = CliTextOutputDestination.Open(
                 Options.OutputPath, Options.ForceOutput, ansiConsole.Profile.Out.Writer);
-            IAnsiConsole outputConsole = Options.OutputPath is null or "-"
-                ? ansiConsole
-                : CliOutputFile.CreatePlainConsole(output.Writer);
+            IAnsiConsole outputConsole = output.CreateConsole(ansiConsole);
             CompareLayersResult result = await GetCompareLayersResult(ct);
             if (Options.OutputFormat == CompareOutput.Json)
             {

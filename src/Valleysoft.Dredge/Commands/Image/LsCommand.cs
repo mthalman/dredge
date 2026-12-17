@@ -49,7 +49,7 @@ public class LsCommand : RegistryCommandBase<LsOptions>
                 fileSystem,
                 Options,
                 output.Writer,
-                Options.OutputPath is null or "-" && ansiConsole.Profile.Out.IsTerminal);
+                output.IsStandardOutput && ansiConsole.Profile.Out.IsTerminal);
             await output.CommitAsync(ct);
         });
     }

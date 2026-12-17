@@ -24,7 +24,6 @@ public class ListOptions : BoundedListOptionsBase
     {
         Image = GetValue(imageArg);
         ArtifactType = GetValue(artifactTypeArg);
-        BindOutputOptions(outputDestination);
         GetBoundedListValues();
     }
 }

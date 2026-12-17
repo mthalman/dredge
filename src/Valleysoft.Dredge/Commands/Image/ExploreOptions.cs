@@ -56,6 +56,5 @@ public sealed class ExploreOptions : ImageOptionsBase
         BaseImages = GetValue(baseImageOption) ?? [];
         NoMouse = GetValue(noMouseOption);
         OutputFormat = outputOption.GetValue(GetValue(outputOption.Option));
-        BindOutputOptions(outputDestination);
     }
 }

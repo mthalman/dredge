@@ -29,6 +29,5 @@ public class DockerfileOptions : ImageOptionsBase
         Image = GetValue(imageArg);
         NoColor = GetValue(noColorOption);
         NoFormat = GetValue(noFormatOption);
-        BindOutputOptions(outputDestination);
     }
 }
