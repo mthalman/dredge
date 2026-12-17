@@ -256,3 +256,45 @@ jobs:
         with:
           token: ${{ secrets.RELEASE_GITHUB_TOKEN || github.token }}
           context: ${{ needs.prepare.outputs.context }}
+
+  winget:
+    name: Submit WinGet update
+    needs: [prepare, finalize]
+    if: >-
+      !cancelled() &&
+      needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.already-published == 'true' || needs.finalize.result == 'success')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Download WinGet Create
+        shell: pwsh
+        env:
+          WINGET_CREATE_VERSION: v1.28.1.0
+          WINGET_CREATE_SHA256: '63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413'
+        run: |
+          $tool = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/$env:WINGET_CREATE_VERSION/wingetcreate.exe" -OutFile $tool
+          if ((Get-FileHash $tool -Algorithm SHA256).Hash -ne $env:WINGET_CREATE_SHA256) {
+            throw 'WinGet Create checksum did not match.'
+          }
+
+      - name: Open WinGet package update PR
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: >-
+          .\.github\scripts\submit-winget-update.ps1
+          -ReleaseTag $env:RELEASE_TAG
+          -ReleaseVersion $env:RELEASE_VERSION
+          -Repository $env:GITHUB_REPOSITORY
+          -GitHubServerUrl $env:GITHUB_SERVER_URL
+          -WinGetCreatePath (Join-Path $env:RUNNER_TEMP 'wingetcreate.exe')

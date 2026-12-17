@@ -5,7 +5,8 @@ and compile migration guides. A maintainer pushes the prepared `vMAJOR.MINOR.PAT
 tag to trigger publication. The **Release** workflow validates preparation,
 runs the full CI matrix, builds and verifies eight Native AOT executables on the
 draft release, pushes `Valleysoft.Dredge` to NuGet, pushes container images to
-`ghcr.io/mthalman/dredge`, and publishes the GitHub Release.
+`ghcr.io/mthalman/dredge`, and publishes the GitHub Release. It then submits a
+WinGet update PR for the Windows executables.
 
 ## Versioning model
 
@@ -65,6 +66,14 @@ Verify these repository settings before publishing:
 - **Secrets and package permissions:** Configure `NUGET_ORG_API_KEY` with push
   rights for `Valleysoft.Dredge`, and ensure `GITHUB_TOKEN` has `packages: write`
   access to `ghcr.io/mthalman/dredge`.
+- **WinGet PR credentials:** Set the `WINGET_CREATE_GITHUB_TOKEN` Actions
+  secret to a [classic GitHub PAT with `public_repo` scope][winget-token].
+  Use an account that can fork and open PRs against `microsoft/winget-pkgs`.
+  WinGet Create reads the token from the environment. The release workflow's
+  `GITHUB_TOKEN` only has access to this repository. A fine-grained PAT scoped
+  to your fork cannot open a PR against `microsoft/winget-pkgs`: GitHub requires
+  pull request write permission on the upstream repository. See
+  [WinGet Create's fine-grained token investigation][winget-fine-grained].
 - **Tag protection:** Restrict `v*` tag creation and deletion with repository
   rulesets. Never delete, move, or recreate a release tag to recover from a
   failed workflow.
@@ -112,10 +121,17 @@ Verify these repository settings before publishing:
    git push origin refs/tags/<prepared-tag>
    ```
 
-7. Monitor the **Release** workflow through finalization, then verify:
+7. Monitor the **Release** workflow through **Submit WinGet update**, then verify:
    - The GitHub Release is published with all eight binaries and `.sha256sum` files.
    - `Valleysoft.Dredge` is listed on NuGet with the matching version.
    - `ghcr.io/mthalman/dredge` has updated `<version>`, `<major>`, and `latest` tags.
+   - The WinGet job logs a PR in `microsoft/winget-pkgs` for the matching
+     version of `Valleysoft.Dredge`. The PR updates both portable installers
+     (`win-x64` and `win-arm64`), following
+     [the initial package submission][winget-initial].
+8. After Microsoft merges the PR and the catalog updates, run
+   `winget show --id Valleysoft.Dredge --exact --source winget --versions`
+   on Windows and confirm the new version is listed.
 
 The **Release** workflow shares the `release-drafter` concurrency group
 (`cancel-in-progress: false`, `queue: max`) with the reusable draft workflow
@@ -139,11 +155,22 @@ If a job fails transiently:
      the upload, verify the package on NuGet.org before deciding how to proceed.
    - If **Publish GitHub Release** failed after a network error, check whether
      the GitHub Release is already published.
+   - If **Submit WinGet update** failed, the GitHub Release stays published.
+     Before retrying, look for `Update: Valleysoft.Dredge to <version>` in
+     [WinGet pull requests][winget-prs] and check whether the version is
+     already in the catalog. The job skips submission when that version is in
+     the catalog or has an open or merged PR. If a matching PR was closed
+     without merging, resolve it before retrying. The job stops if GitHub
+     reports an incomplete PR search.
 2. **Re-run failed jobs only:** Use **Re-run failed jobs** on the original tag
    workflow run rather than re-running all jobs.
 
-Once a GitHub Release is published, re-running the tag workflow validates
-provenance and skips all build and publish jobs (`already-published == 'true'`).
+Once a GitHub Release is published, re-running the entire tag workflow
+validates provenance and skips the build and publish jobs
+(`already-published == 'true'`). The WinGet job can still run for an
+already-published release. To retry a failed WinGet submission, re-run only
+failed jobs on the original run. The job checks the catalog and searches for
+matching PRs before submitting.
 See [Rerun and recover safely][recovery] for full recovery rules.
 
 ## Upgrade `release-automation` pins
@@ -167,3 +194,7 @@ reviewing an upgrade PR:
 [contributing]: ../CONTRIBUTING.md#label-pull-requests
 [recovery]: https://github.com/mthalman/release-automation/blob/dbda9774dde7b70af4eb22be7257ee9cd17c2d6f/docs/tag-publishing.md#rerun-and-recover-safely
 [upgrading]: https://github.com/mthalman/release-automation/blob/dbda9774dde7b70af4eb22be7257ee9cd17c2d6f/docs/upgrading.md
+[winget-token]: https://aka.ms/winget-create-token
+[winget-fine-grained]: https://github.com/microsoft/winget-create/issues/595#issuecomment-4897594492
+[winget-initial]: https://github.com/microsoft/winget-pkgs/pull/465872
+[winget-prs]: https://github.com/microsoft/winget-pkgs/pulls?q=Valleysoft.Dredge
