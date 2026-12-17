@@ -1,7 +1,5 @@
 ![Dredge: Dig deeper into container images. A dredger uses a blue crane to lift a layer from a stack of three.](docs/images/dredge-hero.png)
 
-# Dredge
-
 Dredge is a command-line tool and terminal UI for inspecting container images,
 comparing tags, and calling container registry HTTP APIs defined by the
 [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec).
