@@ -1,7 +1,24 @@
 # Install Dredge
 
-Install Dredge as a standalone executable, as a .NET global tool, or
-as a container image.
+Install Dredge through WinGet on Windows, as a standalone executable, as a
+.NET global tool, or as a container image.
+
+## Install with WinGet
+
+On Windows x64 or Arm64, run:
+
+```powershell
+winget install --id Valleysoft.Dredge --exact --source winget
+```
+
+Run `dredge --version` to verify the installation. To update a WinGet
+installation, run:
+
+```powershell
+winget upgrade --id Valleysoft.Dredge --exact --source winget
+```
+
+New versions may appear on GitHub Releases before they reach WinGet.
 
 ## Choose an executable
 
