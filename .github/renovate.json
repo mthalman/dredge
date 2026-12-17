@@ -10,6 +10,10 @@
   "mode": "full",
   "packageRules": [
     {
+      "matchPackageNames": ["*"],
+      "addLabels": ["dependencies"]
+    },
+    {
       "matchManagers": ["github-actions"],
       "matchPackageNames": ["mthalman/release-automation", "mthalman/release-automation/**"],
       "groupName": "release-automation"

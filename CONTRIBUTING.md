@@ -110,6 +110,13 @@ configuration:
   non-breaking change should be omitted from release notes. Never combine
   `skip-changelog` with `semver:major`.
 
+Renovate labels dependency update PRs `dependencies`. Configuration-only
+maintenance, such as a Renovate config migration, uses no category label.
+Release tooling and publishing automation are also maintenance, not product
+features.
+Reviewers must still choose the appropriate version label for every PR;
+dependency upgrades can be breaking changes.
+
 Unconfigured labels such as `breaking-change` do not trigger a major bump or
 satisfy migration policy checks. Missing version labels default to a patch
 bump, and multiple version labels pick the highest bump; verify labels before
