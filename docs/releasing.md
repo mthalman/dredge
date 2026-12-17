@@ -63,9 +63,12 @@ Verify these repository settings before publishing:
 - **Labels:** Keep `semver:major`, `semver:minor`, `semver:patch`,
   `skip-changelog`, `enhancement`, `bug`, `documentation`, and `dependencies`
   configured.
-- **Secrets and package permissions:** Configure `NUGET_ORG_API_KEY` with push
-  rights for `Valleysoft.Dredge`, and ensure `GITHUB_TOKEN` has `packages: write`
-  access to `ghcr.io/mthalman/dredge`.
+- **NuGet Trusted Publishing:** NuGet publication uses OIDC through
+  `NuGet/login`; no API key secret is needed. On nuget.org, keep a Trusted
+  Publishing policy owned by `thalman` for repository owner `mthalman`,
+  repository `dredge`, and workflow file `release.yml` with no environment.
+- **Package permissions:** Ensure `GITHUB_TOKEN` has `packages: write` access to
+  `ghcr.io/mthalman/dredge`.
 - **WinGet PR credentials:** Set the `WINGET_CREATE_GITHUB_TOKEN` Actions
   secret to a [classic GitHub PAT with `public_repo` scope][winget-token].
   Use an account that can fork and open PRs against `microsoft/winget-pkgs`.
