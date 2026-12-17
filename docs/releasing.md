@@ -66,7 +66,9 @@ Verify these repository settings before publishing:
 - **NuGet Trusted Publishing:** NuGet publication uses OIDC through
   `NuGet/login`; no API key secret is needed. On nuget.org, keep a Trusted
   Publishing policy owned by `thalman` for repository owner `mthalman`,
-  repository `dredge`, and workflow file `release.yml` with no environment.
+  repository `dredge`, workflow file `release.yml`, and environment
+  `nuget.org`. The `nuget` job runs in the `nuget.org` GitHub environment, which
+  must allow deployments from `v*` tags.
 - **Package permissions:** Ensure `GITHUB_TOKEN` has `packages: write` access to
   `ghcr.io/mthalman/dredge`.
 - **WinGet PR credentials:** Set the `WINGET_CREATE_GITHUB_TOKEN` Actions
