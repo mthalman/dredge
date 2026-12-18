@@ -161,9 +161,29 @@ if ($closedUnmerged.Count -gt 0) {
   throw "WinGet update PR(s) were closed without merging: $($closedUnmerged -join ', '). Resolve them before retrying."
 }
 
-& $WinGetCreatePath update Valleysoft.Dredge --version $ReleaseVersion --urls $x64 $arm64 `
-  --release-notes-url "$release/tag/$ReleaseTag" `
-  --prtitle $title --submit --no-open
-if ($LASTEXITCODE -ne 0) {
-  throw "WinGet Create failed with exit code $LASTEXITCODE."
+$output = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "dredge-winget-$([guid]::NewGuid())")
+try {
+  & $WinGetCreatePath update Valleysoft.Dredge --version $ReleaseVersion --urls $x64 $arm64 `
+    --release-notes-url "$release/tag/$ReleaseTag" --out $output.FullName
+  if ($LASTEXITCODE -ne 0) {
+    throw "WinGet Create update failed with exit code $LASTEXITCODE."
+  }
+
+  $manifestDirectory = Join-Path $output.FullName "manifests\v\Valleysoft\Dredge\$ReleaseVersion"
+  $localePath = Join-Path $manifestDirectory 'Valleysoft.Dredge.locale.en-US.yaml'
+  $localeManifest = Get-Content -LiteralPath $localePath -Raw
+  $licensePattern = '(?m)^LicenseUrl:[^\r\n]*'
+  if ([regex]::Matches($localeManifest, $licensePattern).Count -ne 1) {
+    throw "Expected one LicenseUrl in $localePath."
+  }
+  $licenseUrl = "$GitHubServerUrl/$Repository/blob/$ReleaseTag/LICENSE"
+  $localeManifest -creplace $licensePattern, "LicenseUrl: $licenseUrl" |
+    Set-Content -LiteralPath $localePath -NoNewline
+
+  & $WinGetCreatePath submit $manifestDirectory --prtitle $title --no-open
+  if ($LASTEXITCODE -ne 0) {
+    throw "WinGet Create submit failed with exit code $LASTEXITCODE."
+  }
+} finally {
+  Remove-Item -LiteralPath $output.FullName -Recurse -Force
 }
